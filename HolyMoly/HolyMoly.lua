@@ -80,7 +80,17 @@ end
 
 local function ShowTotal(fontString, total)
 	-- A secret number is still truthy, so this test is allowed; the value itself only goes to secret-safe APIs.
-	fontString:SetText(total and AbbreviateLargeNumbers(total) or "0")
+	-- AbbreviateNumbers knows M and B; Forever's AbbreviateLargeNumbers stops at K ("1223K"). The total can be a
+	-- secret value, so the game's own shorteners do it, the better one first.
+	local text = "0"
+	if total then
+		local ok, short = false, nil
+		if AbbreviateNumbers then
+			ok, short = pcall(AbbreviateNumbers, total)
+		end
+		text = (ok and short) or AbbreviateLargeNumbers(total)
+	end
+	fontString:SetText(text)
 end
 
 -- Names of the group members who died this session, or nil while the meter keeps them secret (in combat).

@@ -234,6 +234,7 @@ local SHIELD = "Power Word: Shield"
 local RENEW = "Renew"
 local RENEW_SECONDS = 15
 local RENEW_ICON = "Interface\\Icons\\Spell_Holy_Renew"
+local POM_ICON = "Interface\\Icons\\Spell_Holy_PrayerOfMendingtga"
 
 -- Renew works like Weakened Soul: from your own click in combat, read from the buff out of combat.
 local function UpdateRenew(button)
@@ -328,6 +329,35 @@ local function UpdateRange(button)
 	end
 end
 
+-- Prayer of Mending: it jumps by itself, so it is read from the buff (your own) wherever it sits now, with the jumps
+-- left when the game says. Out of combat this always works; in combat Forever may keep aura details secret or refuse
+-- the question, and then the icon hides (said once per session in chat) instead of showing a wrong place.
+local POM = "Prayer of Mending"
+local pomNoted = false
+local function UpdatePrayerOfMending(button)
+	local pom = button.pom
+	local ok, data = pcall(C_UnitAuras.GetAuraDataBySpellName, button.unit, POM, "HELPFUL|PLAYER")
+	if not ok or (data ~= nil and issecretvalue(data)) then
+		pom:SetAlpha(0)
+		if InCombatLockdown() and not pomNoted then
+			pomNoted = true
+			print("Holy Moly: Prayer of Mending can't be followed in combat in this client; its icon shows out of combat.")
+		end
+		return
+	end
+	if type(data) ~= "table" then
+		pom:SetAlpha(0)
+		return
+	end
+	local jumps = data.applications or data.charges
+	if jumps ~= nil and not issecretvalue(jumps) and jumps > 0 then
+		pom.count:SetText(jumps)
+	else
+		pom.count:SetText("")
+	end
+	pom:SetAlpha(1)
+end
+
 local function UpdateButton(button)
 	local unit = button.unit
 	UpdateTank(button)
@@ -340,6 +370,9 @@ local function UpdateButton(button)
 	end
 	if not pcall(UpdateRenew, button) then
 		button.renew:SetAlpha(0)
+	end
+	if button.pom and not pcall(UpdatePrayerOfMending, button) then
+		button.pom:SetAlpha(0)
 	end
 	pcall(UpdateClass, button)
 	button.name:SetText(UnitName(unit))
@@ -655,6 +688,19 @@ local function BuildLook(button)
 	renew.cooldown:SetHideCountdownNumbers(false)
 	renew:SetAlpha(0)
 	button.renew = renew
+
+	-- Prayer of Mending: the same kind of icon, right of Renew, with the jumps left in its corner.
+	local pom = CreateFrame("Frame", nil, button)
+	pom:SetSize(BUTTON_HEIGHT - 4, BUTTON_HEIGHT - 4)
+	pom:SetPoint("LEFT", renew, "RIGHT", 2, 0)
+	pom:SetFrameLevel(button:GetFrameLevel() + 10)
+	local pomTexture = pom:CreateTexture(nil, "ARTWORK")
+	pomTexture:SetAllPoints()
+	pomTexture:SetTexture(POM_ICON)
+	pom.count = pom:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+	pom.count:SetPoint("BOTTOMRIGHT", 1, -1)
+	pom:SetAlpha(0)
+	button.pom = pom
 end
 
 -- Debuffs you can dispel. Forever hides auras from addon code in combat, so no addon code reads them: each heal
