@@ -1,4 +1,5 @@
--- Holy Moly: a small box with the healing and absorbs you have done.
+-- Holy Moly: a small box with the healing, shields and dispels you have done, the group's deaths and the players
+-- you raised, and a row of buttons that post short lines to the group (box v2, December 2026).
 --
 -- Combat log events are not available to addons in Forever, so the numbers come from Blizzard's built-in
 -- damage meter (C_DamageMeter, "Overall" session). In combat those numbers are secret values: addon code may
@@ -19,7 +20,9 @@ local playerGUID
 -- Shared with Mana.lua (the mana rows at the bottom of the box) and BuffCheck.lua (the buttons under it).
 local box = CreateFrame("Frame", "HolyMolyBox", UIParent, "BackdropTemplate")
 ns.box = box
-box:SetSize(176, 150)
+-- Box v2: a compact panel; the stats in two columns, then where lines go and the four line buttons.
+local BOX_WIDTH, BOX_HEIGHT = 236, 116
+box:SetSize(BOX_WIDTH, BOX_HEIGHT)
 box:SetClampedToScreen(true)
 box:SetMovable(true)
 box:EnableMouse(true)
@@ -63,10 +66,24 @@ divider:SetPoint("TOPLEFT", 8, -22)
 divider:SetPoint("TOPRIGHT", -8, -22)
 divider:SetHeight(8)
 
-local healValue = ns.AddRow("Healing", 0.4, 1, 0.4, -31)
-local absorbValue = ns.AddRow("Absorbs", 1, 0.85, 0.3, -46)
-local dispelValue = ns.AddRow("Dispels", 0.6, 0.8, 1, -61)
-local deathValue = ns.AddRow("Deaths", 1, 0.4, 0.4, -76)
+-- One stat in the two-column grid: its label at the left of its half, the value at the right.
+local function StatCell(label, r, g, b, column, y)
+	local left = column == 1 and 10 or (BOX_WIDTH / 2 + 4)
+	local right = column == 1 and -(BOX_WIDTH / 2 + 4) or -10
+	local name = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	name:SetPoint("TOPLEFT", left, y)
+	name:SetText(label)
+	name:SetTextColor(r, g, b)
+	local value = box:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	value:SetPoint("TOPRIGHT", right, y)
+	value:SetJustifyH("RIGHT")
+	return value
+end
+
+local healValue = StatCell("Healing", 0.56, 0.85, 0.56, 1, -31)
+local absorbValue = StatCell("Shields", 0.61, 0.8, 1, 2, -31)
+local dispelValue = StatCell("Dispels", 0.82, 0.69, 1, 1, -47)
+local deathValue = StatCell("Deaths", 1, 0.62, 0.58, 2, -47)
 deathValue:SetText("0")
 
 -- The player's total for one meter type, or nil when the meter has nothing for us yet.
@@ -117,6 +134,25 @@ local function GroupDeaths()
 	return names
 end
 
+-- How many group members you raised this session: your successful Resurrection casts, from the cast log.
+local function RaisedCount()
+	local n = 0
+	for _, spells in pairs((HolyMolyDB and HolyMolyDB.healed) or {}) do
+		n = n + (spells["Resurrection"] or 0)
+	end
+	return n
+end
+ns.RaisedCount = RaisedCount
+
+local lastDeaths = 0
+local function DeathText(deaths)
+	local raised = RaisedCount()
+	if raised > 0 then
+		return ("%d |cffb5a888· %d up|r"):format(deaths, raised)
+	end
+	return tostring(deaths)
+end
+
 local reportedError = false
 
 local function Refresh()
@@ -132,7 +168,8 @@ local function Refresh()
 	-- In combat the death list is secret; the row then keeps its last number until the fight ends.
 	local deathsOk, deaths = pcall(GroupDeaths)
 	if deathsOk and deaths then
-		deathValue:SetText(#deaths)
+		lastDeaths = #deaths
+		deathValue:SetText(DeathText(lastDeaths))
 	end
 	if not ok then
 		healValue:SetText("?")
@@ -461,99 +498,58 @@ local resetButton = IconButton("Interface\\AddOns\\HolyMoly\\Media\\Trash.tga", 
 	end)
 resetButton:SetPoint("TOPRIGHT", -10, -8)
 
--- The social row along the bottom of the box: where the lines go (S Say, Y Yell, P Party, R Raid) and four kinds
--- of line: Report, Bill, Thanks and Drink. Each click sends one line picked at random, never the same twice in a row.
--- {star} becomes the star raid icon ({rt1}, in every client language); {heal} is the healing total, {mana} the mana
--- the last fight cost, {pct} your mana percent and {names} the three others you healed most as "[A, B, C]". A line
--- is only picked when everything it names is known right now, so the ones without names keep it short.
+-- The line buttons (box v2): Report (Healing, Shields or Dispels), Supplies, Thanks (during or at the end of the run)
+-- and Low mana. Lines are calm and short, in a healer's voice, and never claim what didn't happen: {deathnote} is
+-- worked out from the real deaths and the players you raised. Placeholders: {heal} the healing total, {shield} the
+-- damage your shields absorbed, {dispels} the debuffs you removed, {mana} the mana the last fight cost, {pct} your
+-- mana percent, {names} the three others you healed most as "A, B and C". A line is only picked when everything it
+-- names is known right now. Each click sends one line at random, never the same twice in a row.
 local SOCIAL_LINES = {
-	report = {
-		"{star} Healer report: {heal} healed. {star} Nobody died, you're welcome.",
-		"{star} {heal} healed. {star} Most rescued: {names}.",
-		"{star} The Light delivered {heal} healing today.",
-		"{star} {heal} healed. {star} {names}, the floor is not a bed.",
-		"{star} Shift report: {heal} healed, zero funerals.",
-		"{star} {heal} healing. {star} {names}, stop hugging the boss.",
-		"{star} Patched up: {names}. {star} Total: {heal}.",
-		"{star} {heal} healed. {star} Same time next pull?",
-		"{star} Healing done: {heal}. {star} Complaints go to the tank.",
-		"{star} {heal} healed and I didn't even spill my drink.",
-		"{star} {heal} healed. {star} {names}, I saw that pull. I said nothing.",
-		"{star} Today's miracle count: {heal} healing.",
-		"{star} {heal} healed. {star} The graveyard is disappointed.",
-		"{star} Kept alive: {names}. {star} Barely, but alive.",
-		"{star} {heal} healing poured in. {star} Not a drop wasted. Mostly.",
-		"{star} {heal} healed. {star} The Spirit Healer has the day off.",
-		"{star} Health restored: {heal}. {star} Dignity not included.",
-		"{star} {heal} healed. {star} {names} made it interesting.",
-		"{star} Priest report: {heal} healed, zero tears shed.",
-		"{star} {heal} healed. {star} Next time, try dodging.",
+	heal = {
+		"{heal} healed this run. {deathnote}",
+		"Healing report: {heal}. {deathnote}",
+		"Kept {names} standing: {heal} healing. {deathnote}",
+		"{heal} healing so far. {deathnote}",
+		"Run so far: {heal} healed. {deathnote}",
 	},
-	bill = {
-		"{star} Invoice: {heal} healed for {mana} mana. {star} Tips accepted in gold.",
-		"{star} Healing isn't free: {mana} mana. {star} {names}, pay up.",
-		"{star} Mana bill: {mana}. {star} Payable in gold or mana potions.",
-		"{star} {heal} healed. {star} The tip jar is open.",
-		"{star} Your health insurance cost {mana} mana. {star} Premiums due now.",
-		"{star} {heal} healing delivered. {star} {names}, donations welcome.",
-		"{star} Priest services: {heal} healed. {star} Gold, potions or compliments.",
-		"{star} The collection plate is coming around. {star} {mana} mana well spent.",
-		"{star} Bill for {names}: {heal} healing. {star} No refunds.",
-		"{star} I heal for the Light, but the Light accepts tips.",
-		"{star} {mana} mana spent on you lot. {star} Gold whispers welcome.",
-		"{star} Healing fee: {heal}. {star} I take gold, potions and hugs.",
-		"{star} {names}, your account is overdue. {star} {mana} mana outstanding.",
-		"{star} Mana is expensive. {star} So is your time on the floor.",
-		"{star} {heal} healed. {star} Leave a tip, keep the healer happy.",
-		"{star} Today's special: {heal} healing. {star} Price: one mana potion.",
-		"{star} Receipt: {heal} healed, {mana} mana. {star} Keep it for your records.",
-		"{star} Donations keep this Priest drinking. {star} Water isn't free.",
-		"{star} {names}, the Light sends its invoice. {star} Pay in gold.",
-		"{star} {mana} mana gone. {star} A tip won't bring it back, but it helps.",
+	shield = {
+		"Shields soaked {shield} damage before it landed.",
+		"Shield report: {shield} damage absorbed this run.",
+		"{shield} damage stopped by shields so far.",
+		"Power Word: Shield took {shield} damage off you this run.",
 	},
-	thanks = {
-		"{star} Great run, everyone. {star} Thanks for the group!",
-		"{star} GG all. {star} Easiest heals of my life.",
-		"{star} Thanks for not standing in the fire.",
-		"{star} Lovely group. {star} Would heal again.",
-		"{star} Tank, you were a rock. {star} Thank you!",
-		"{star} Smooth run. {star} Good luck with your loot.",
-		"{star} Thanks, team. {star} The Light is proud of you.",
-		"{star} That was fun. {star} See you next dungeon.",
-		"{star} Thanks for the run. {star} You made healing easy.",
-		"{star} Best group today. {star} Thank you all.",
-		"{star} GG. {star} May your loot be purple.",
-		"{star} Thanks, everyone. {star} Nobody stood in anything. Proud.",
-		"{star} That was clean. {star} Thanks for the patience.",
-		"{star} Fun run! {star} Safe travels, heroes.",
-		"{star} Thanks for waiting on my drinks. {star} You're the best.",
-		"{star} Great pulls, great people. {star} Thank you.",
-		"{star} Thanks, {names}. {star} Easy to keep alive.",
-		"{star} Well played, team. {star} The Light smiles on you.",
-		"{star} Thanks for the group. {star} Add me for the next one.",
-		"{star} GG all. {star} Go sell those greens.",
+	dispel = {
+		"{dispels} harmful effects removed this run.",
+		"Dispel report: {dispels} debuffs cleansed.",
+		"{dispels} magic effects and diseases cleared so far.",
 	},
-	drink = {
-		"{star} Drinking. {star} Hold the pull, please.",
-		"{star} Low mana. {star} Give me a moment.",
-		"{star} The Light needs a refill. {star} Wait for me.",
-		"{star} Pull now and you heal yourselves.",
-		"{star} Mana break. {star} One sip, then we go.",
-		"{star} Healer is drinking. {star} Tank, take a breath.",
-		"{star} At {pct} mana. {star} Drinking now.",
-		"{star} Healer on {pct} mana. {star} Wait for the drink.",
-		"{star} Drink break. {star} Thirty seconds, tops.",
-		"{star} Out of holy juice. {star} Refilling.",
-		"{star} Mana low, patience high. {star} One moment.",
-		"{star} Hold up, sipping. {star} Then we go.",
-		"{star} No mana, no heals. {star} Drinking.",
-		"{star} {pct} mana left. {star} Please wait before pulling.",
-		"{star} The Priest is recharging. {star} Do not pull.",
-		"{star} Water time. {star} Back in a moment.",
-		"{star} Tank, wait for me. {star} I'm drinking.",
-		"{star} Low battery. {star} Plugging in.",
-		"{star} Give me ten seconds. {star} Then go wild.",
-		"{star} Drinking. {star} Whoever pulls tanks the floor.",
+	supplies = {
+		"Healer request: any spare mana potions, flasks or elixirs? They keep everyone alive longer.",
+		"If anyone has spare mana potions or a wisdom elixir, I'll put them to good use.",
+		"Mana potions or flasks are always welcome. Every one is more healing for the group.",
+		"This run cost me {mana} mana. Spare mana potions or elixirs are very welcome.",
+		"Running heavy on mana potions this run. Any spares are appreciated.",
+	},
+	thanksMid = {
+		"Nice pull, keep it up.",
+		"Clean boss. Good work, everyone.",
+		"Good pace, team.",
+		"Well handled. On to the next.",
+		"Smooth so far, nice work.",
+	},
+	thanksEnd = {
+		"Thanks for the run, all. Good luck with the loot.",
+		"Great group, thanks everyone.",
+		"GG, thanks for the smooth run.",
+		"Thanks all, that was a pleasure to heal.",
+		"Good run. Safe travels, everyone.",
+	},
+	mana = {
+		"Low mana: {pct}. Give me 20 seconds before the next pull.",
+		"Low mana: {pct}. Drinking now, back in a moment.",
+		"Low mana: {pct}. Please hold the pull.",
+		"Low mana. Drinking, please hold the pull.",
+		"Low mana. Give me a moment before the next pull.",
 	},
 }
 ns.SOCIAL_LINES = SOCIAL_LINES
@@ -622,7 +618,12 @@ local function KeptUpNames()
 			end
 		end
 	end
-	return #names > 0 and ("[" .. table.concat(names, ", ") .. "]") or nil
+	if #names == 0 then
+		return nil
+	elseif #names == 1 then
+		return names[1]
+	end
+	return table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names]
 end
 
 -- The chat for the "GROUP" setting: instance chat in a dungeon-finder group, else raid or party; nil when solo.
@@ -688,41 +689,81 @@ local function PickSocial(kind, values)
 	end))
 end
 
--- One click on the social row. Report and Bill need your totals, which are secret in combat, so they wait for the
--- end of the fight; Thanks and Drink work any time.
+-- "Nobody went down." / "2 went down, 2 got back up." / "1 went down." from the real deaths (readable out of combat)
+-- and the players you raised; nil while the deaths are secret.
+local function DeathNote()
+	local ok, deaths = pcall(GroupDeaths)
+	if not ok or not deaths then
+		return nil
+	end
+	local down, up = #deaths, RaisedCount()
+	if down == 0 then
+		return "Nobody went down."
+	elseif up >= down then
+		return ("%d went down, %d got back up."):format(down, down)
+	elseif up > 0 then
+		return ("%d went down, %d got back up."):format(down, up)
+	end
+	return ("%d went down."):format(down)
+end
+
+-- A total from the meter, shortened, for a line; nil (with the reason printed) when it can't be used now.
+local function TotalForLine(meterType, what)
+	local ok, total = pcall(function()
+		return PlayerTotal(meterType) or 0
+	end)
+	if not ok then
+		print("Holy Moly error: " .. tostring(total))
+		return nil
+	end
+	if issecretvalue(total) then
+		print("Holy Moly: totals can't be sent during combat; try again after the fight.")
+		return nil
+	end
+	if total == 0 then
+		print(("Holy Moly: no %s yet."):format(what))
+		return nil
+	end
+	return total
+end
+
+-- One line button or menu choice. The reports need totals, which are secret in combat, so they wait for the end of
+-- the fight; Supplies, Thanks and Low mana work any time.
 local function SendSocial(kind)
 	local channel = SocialChannel()
 	if not channel then
-		print("Holy Moly: you're not in a group. Pick S or Y on the box's bottom row to say it instead.")
+		print("Holy Moly: you're not in a group. Pick S or Y on the box to say it instead.")
 		return
 	end
 	local values = {}
-	if kind == "report" or kind == "bill" then
-		local ok, heal = pcall(function()
-			return PlayerTotal(HEALING) or 0
-		end)
-		if not ok then
-			print("Holy Moly error: " .. tostring(heal))
-			return
-		end
-		if issecretvalue(heal) then
-			print("Holy Moly: totals can't be sent during combat; try again after the fight.")
-			return
-		end
-		if heal == 0 then
-			print("Holy Moly: nothing healed yet.")
+	if kind == "heal" then
+		local heal = TotalForLine(HEALING, "healing")
+		if not heal then
 			return
 		end
 		values.heal = ShortNumber(heal)
+		values.deathnote = DeathNote()
+	elseif kind == "shield" then
+		local shield = TotalForLine(ABSORBS, "shield absorbs")
+		if not shield then
+			return
+		end
+		values.shield = ShortNumber(shield)
+	elseif kind == "dispel" then
+		local dispels = TotalForLine(DISPELS, "dispels")
+		if not dispels then
+			return
+		end
+		values.dispels = tostring(dispels)
+	elseif kind == "supplies" then
 		local mana = ns.LastFightMana and ns.LastFightMana()
-		if mana and mana > 0 then
+		if mana and not issecretvalue(mana) and mana > 0 then
 			values.mana = ShortNumber(mana)
 		end
-	end
-	if kind == "drink" and ns.ManaPercentText then
+	elseif kind == "mana" and ns.ManaPercentText then
 		values.pct = ns.ManaPercentText()
 	end
-	if kind ~= "drink" and ns.Get("keptUp") and not InCombatLockdown() then
+	if kind == "heal" and ns.Get("keptUp") and not InCombatLockdown() then
 		values.names = KeptUpNames()
 	end
 	local line = PickSocial(kind, values)
@@ -734,8 +775,8 @@ ns.SendSocial = SendSocial
 
 local socialDivider = box:CreateTexture(nil, "ARTWORK")
 socialDivider:SetTexture("Interface\\Common\\UI-TooltipDivider-Transparent")
-socialDivider:SetPoint("TOPLEFT", 8, -119)
-socialDivider:SetPoint("TOPRIGHT", -8, -119)
+socialDivider:SetPoint("TOPLEFT", 8, -61)
+socialDivider:SetPoint("TOPRIGHT", -8, -61)
 socialDivider:SetHeight(8)
 
 local channelButtons = {}
@@ -752,10 +793,14 @@ local function PaintChannels()
 	end
 end
 
+local sendTo = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+sendTo:SetPoint("TOPLEFT", 10, -72)
+sendTo:SetText("Send to")
+
 for i, channel in ipairs(CHANNELS) do
 	local button = CreateFrame("Button", nil, box)
-	button:SetSize(15, 16)
-	button:SetPoint("TOPLEFT", 8 + (i - 1) * 15, -128)
+	button:SetSize(18, 16)
+	button:SetPoint("TOPLEFT", 52 + (i - 1) * 19, -69)
 	button.key = channel[1]
 	button.label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	button.label:SetPoint("CENTER")
@@ -775,7 +820,7 @@ for i, channel in ipairs(CHANNELS) do
 	button:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText("Send to: " .. channel[3])
-		GameTooltip:AddLine("Where the four buttons on this row send their lines.", 1, 1, 1, true)
+		GameTooltip:AddLine("Where the line buttons below send their lines.", 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	button:SetScript("OnLeave", GameTooltip_Hide)
@@ -783,21 +828,101 @@ for i, channel in ipairs(CHANNELS) do
 end
 ns.OnSettingChanged("reportChannel", PaintChannels)
 
--- The four kinds, left to right, with an icon each so they're easy to tell apart.
-local SOCIAL_BUTTONS = {
-	{ "report", "voicechat-icon-speaker", "Report", "Report", "A funny line with your healing, sometimes naming who you kept up. After the fight." },
-	{ "bill", "Interface\\Icons\\INV_Misc_Coin_01", "Bill", "Bill", "The invoice: your healing and the mana it cost, tips and potions welcome. After the fight." },
-	{ "thanks", "Interface\\Icons\\Spell_Holy_Renew", "Thanks", "Thanks", "A friendly thank-you to the group, for the end of a good run. Any time." },
-	{ "drink", "Interface\\Icons\\INV_Drink_07", "Drink", "Drink", "Asks the group to wait while you drink, with your mana when it can be read. Any time." },
-}
-for i, entry in ipairs(SOCIAL_BUTTONS) do
-	local kind = entry[1]
-	local button = IconButton(entry[2], entry[3], entry[4], entry[5], function()
-		SendSocial(kind)
-	end)
-	button:SetSize(18, 18)
-	button:SetPoint("TOPLEFT", 74 + (i - 1) * 21, -127)
+-- A small menu above a line button (Report, Thanks): one row per choice; a choice sends its line and closes it, as
+-- does a second click on the button or a click on another line button.
+local openMenu
+local function CloseMenu()
+	if openMenu then
+		openMenu:Hide()
+		openMenu = nil
+	end
 end
+
+local function MakeMenu(anchor, choices)
+	local menu = CreateFrame("Frame", nil, box, "BackdropTemplate")
+	menu:SetFrameStrata("DIALOG")
+	menu:SetBackdrop(ns.BACKDROP)
+	menu:SetBackdropColor(1, 1, 1, 0.95)
+	menu:SetSize(140, #choices * 20 + 12)
+	menu:SetPoint("BOTTOM", anchor, "TOP", 0, 2)
+	for i, choice in ipairs(choices) do
+		local row = CreateFrame("Button", nil, menu)
+		row:SetSize(128, 20)
+		row:SetPoint("TOPLEFT", 6, -6 - (i - 1) * 20)
+		local text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		text:SetPoint("LEFT", 6, 0)
+		text:SetText(choice.label)
+		if choice.color then
+			text:SetTextColor(unpack(choice.color))
+		end
+		local highlight = row:CreateTexture(nil, "HIGHLIGHT")
+		highlight:SetAllPoints()
+		highlight:SetColorTexture(1, 1, 1, 0.12)
+		row:SetScript("OnClick", function()
+			CloseMenu()
+			SendSocial(choice.kind)
+		end)
+		row:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetText(choice.label)
+			GameTooltip:AddLine(choice.note, 1, 1, 1, true)
+			GameTooltip:Show()
+		end)
+		row:SetScript("OnLeave", GameTooltip_Hide)
+	end
+	menu:Hide()
+	return menu
+end
+
+-- The four line buttons, left to right. "menu" buttons open their choices; the others send straight away.
+local LINE_BUTTONS = {
+	{ label = "Report", width = 52, note = "Pick a report: Healing, Shields or Dispels. Real numbers, after the fight.", menu = {
+		{ kind = "heal", label = "Healing", color = { 0.56, 0.85, 0.56 }, note = "Your healing, who you kept up, and who went down and got back up." },
+		{ kind = "shield", label = "Shields", color = { 0.61, 0.8, 1 }, note = "The damage your shields absorbed." },
+		{ kind = "dispel", label = "Dispels", color = { 0.82, 0.69, 1 }, note = "The debuffs you removed." },
+	} },
+	{ label = "Supplies", kind = "supplies", width = 56, note = "Politely asks for spare mana potions, flasks or elixirs. Any time." },
+	{ label = "Thanks", width = 52, note = "Pick one: during the run (after a good pull or boss) or at the end.", menu = {
+		{ kind = "thanksMid", label = "During the run", note = "Short encouragement after a good pull or boss." },
+		{ kind = "thanksEnd", label = "End of the run", note = "Thanks and goodbye at the end." },
+	} },
+	{ label = "Low mana", kind = "mana", width = 60, note = "\"Low mana:\" with your mana percent when it can be read, and a short ask to hold the pull. Any time." },
+}
+
+local x = 8
+for _, entry in ipairs(LINE_BUTTONS) do
+	local button = CreateFrame("Button", nil, box, "UIPanelButtonTemplate")
+	button:SetSize(entry.width, 22)
+	button:SetPoint("TOPLEFT", x, -88)
+	button:SetText(entry.label)
+	button:SetNormalFontObject("GameFontNormalSmall")
+	button:SetHighlightFontObject("GameFontHighlightSmall")
+	x = x + entry.width + 2
+	if entry.menu then
+		local menu = MakeMenu(button, entry.menu)
+		button:SetScript("OnClick", function()
+			local wasOpen = openMenu == menu
+			CloseMenu()
+			if not wasOpen then
+				menu:Show()
+				openMenu = menu
+			end
+		end)
+	else
+		button:SetScript("OnClick", function()
+			CloseMenu()
+			SendSocial(entry.kind)
+		end)
+	end
+	button:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText(entry.label)
+		GameTooltip:AddLine(entry.note, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	button:SetScript("OnLeave", GameTooltip_Hide)
+end
+box:HookScript("OnHide", CloseMenu)
 
 local channelSetup = CreateFrame("Frame")
 channelSetup:RegisterEvent("PLAYER_LOGIN")

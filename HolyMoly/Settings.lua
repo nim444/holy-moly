@@ -11,7 +11,7 @@ local DEFAULTS = {
 	minimapButton = true,
 	reportChannel = "YELL", -- the social row's chat: "SAY", "YELL", "PARTY" or "RAID" (old saves may say "GROUP")
 	keptUp = true,
-	timers = true,
+	timers = false, -- box v2: the panel under the box is gone (migrated off once, see MigrateBoxV2)
 	dispels = true,
 	buffCheck = true,
 	healGrid = true,
@@ -70,6 +70,17 @@ local function MigrateClickDefaults()
 		end
 	end
 	HolyMolyDB.clickDefaults = CLICK_DEFAULTS_VERSION
+end
+
+-- Box v2 (December 2026) drops the HoT and shield panel under the box; turn it off once for saves that had it on.
+local function MigrateBoxV2()
+	if HolyMolyDB.boxV2 then
+		return
+	end
+	if HolyMolyDB.settings then
+		HolyMolyDB.settings.timers = nil
+	end
+	HolyMolyDB.boxV2 = true
 end
 
 function ns.Get(key)
@@ -198,13 +209,13 @@ local function RegisterPanel()
 	Checkbox("minimapButton", "Minimap button", "Holy Moly's button on the minimap: a click shows or hides the box, a right-click opens these settings. Drag it around the minimap.")
 
 	Header("Reports")
-	Dropdown("reportChannel", "Social row sends to", "Where the Report, Bill, Thanks and Drink buttons on the box's bottom row send their lines. The S, Y, P and R letters on that row change it too.", {
+	Dropdown("reportChannel", "Line buttons send to", "Where the Report, Supplies, Thanks and Low mana buttons on the box send their lines. The S, Y, P and R letters on the box change it too.", {
 		{ "SAY", "Say" },
 		{ "YELL", "Yell" },
 		{ "PARTY", "Party (instance chat in a finder group)" },
 		{ "RAID", "Raid (party chat outside a raid)" },
 	})
-	Checkbox("keptUp", "Name who you kept up", "Lets Report, Bill and Thanks lines name the three others you healed most, as [A, B, C].")
+	Checkbox("keptUp", "Name who you kept up", "Lets the Healing report name the three others you healed most, as \"A, B and C\".")
 
 	Header("Heal buttons")
 	Checkbox("healGrid", "Heal buttons", "A button for each party or raid member that lights up red below the threshold. Click it to heal them, also in combat. Hold Alt over a button to see what each click does. Shift-click the minimap button or type /holy heals to turn them on or off quickly (in combat it happens when the fight ends).")
@@ -271,6 +282,7 @@ frame:SetScript("OnEvent", function(self, _, loaded)
 	HolyMolyDB.history = HolyMolyDB.history or {}
 	HolyMolyDB.tanks = HolyMolyDB.tanks or {}
 	MigrateClickDefaults()
+	MigrateBoxV2()
 	local ok, err = pcall(RegisterPanel)
 	if not ok then
 		print("Holy Moly: the settings page could not be added: " .. tostring(err))

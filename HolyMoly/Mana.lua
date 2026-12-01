@@ -20,6 +20,15 @@ barBackground:SetColorTexture(0, 0, 0, 0.5)
 
 local usedValue = ns.AddRow("Mana used", 0.45, 0.65, 1, -107)
 usedValue:SetText("-")
+-- Box v2 (December 2026) has no mana rows: your mana shows on the heal buttons' bar and your own mana bar. The bar
+-- and the "Mana used" sum stay (the low-mana warning and Supplies use them), just out of sight.
+bar:SetAlpha(0)
+usedValue:SetAlpha(0)
+for _, region in ipairs({ box:GetRegions() }) do
+	if region.GetText and region:GetText() == "Mana used" then
+		region:SetAlpha(0)
+	end
+end
 
 local fightStart -- GetTime() when the current fight began; nil out of combat
 local fightSpent = 0
@@ -103,18 +112,11 @@ end
 -- of these goes to the group chat (party, raid or instance) so they wait for you before the next pull; %d is your
 -- mana percent. Out of combat the mana is readable, so the number is real. At most once every TELL_GAP seconds.
 local WAIT_LINES = {
-	"{rt5} Hey, slow down! I'm at %d%% mana. Wait for me before the next pull.",
-	"{rt5} Healer on %d%% mana. The next pull waits for my drink, or you wait for the Spirit Healer.",
-	"{rt5} Mana check: %d%%. Pull now and you're healing yourselves.",
-	"{rt5} The Light runs on mana and I'm at %d%%. One drink before the next round, please.",
-	"{rt5} %d%% mana left. Tank, take a breath; I'm taking a drink.",
-	"{rt5} Out of holy juice: %d%% mana. Drinking, then we go.",
-	"{rt5} Hold up! %d%% mana. My drink is not optional.",
-	"{rt5} %d%% mana. Whoever pulls now has volunteered to tank the floor.",
-	"{rt5} Easy there, heroes. %d%% mana left; next round after my drink.",
-	"{rt5} Low battery: %d%% mana. Recharging, please hold.",
-	"{rt5} Go slow, friends: %d%% mana. Give me a moment before the next pull.",
-	"{rt5} Healing is paused at %d%% mana. Wait for the drink, then we ride.",
+	"Low mana: %d%%. Give me 20 seconds before the next pull.",
+	"Low mana: %d%%. Drinking now, back in a moment.",
+	"Low mana: %d%%. Please hold the pull.",
+	"Low mana: %d%%. One drink, then we go.",
+	"Low mana: %d%%. Wait for me before the next pull, please.",
 }
 local TELL_GAP = 20
 local lastTold = 0

@@ -4,6 +4,10 @@ One section per release, newest first. The release workflow uses the section who
 
 ## Unreleased
 
+- Box v2: a compact box. Healing, Shields, Dispels and Deaths (with how many you raised) in two columns; "Send to" S/Y/P/R; four line buttons: Report (a menu: Healing, Shields or Dispels, with real numbers), Supplies (asks for mana potions, flasks or elixirs), Thanks (a menu: during the run or at the end) and Low mana (every line starts "Low mana:").
+- Lines rewritten in a calm healer's voice. The Healing report never says nobody died when someone did: it says "3 went down, 3 got back up." from the real deaths and your Resurrection casts.
+- The HoT and shield panel under the box and the box's mana rows are gone (your mana stays on the heal buttons' bar and your own mana bar). The low-mana message after a fight starts with "Low mana:" too.
+- Buff reminders: Shadow Protection (10 minutes) shows at 1 minute left instead of 5; Fortitude and Divine Spirit (1 hour in Forever) at 5 minutes; Fear Ward once it is gone.
 - Heal buttons: a Prayer of Mending icon on the button of whoever holds yours, with the jumps left in its corner, moving as it jumps. Read from the buff itself; if the game keeps it secret in combat, the icon hides and chat says so once.
 - The box: the healing total shows millions as "1.2M" instead of "1223K".
 - Heal buttons in a raid: one row per group, your own group on the top row, then a small gap and the other groups, so you heal your group first and still see everyone. A group change during a fight moves the buttons when it ends.

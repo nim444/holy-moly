@@ -8,12 +8,13 @@
 local _, ns = ...
 
 -- Spell names as the English client shows them. "also" lists group versions that count as having the buff.
--- "rebuff" is how many seconds before it runs out the button shows (5 minutes when not set); Fear Ward lasts only
--- 3 minutes in Forever, so it shows once it is gone, not all the time.
+-- "rebuff" is how many seconds before it runs out the button shows (5 minutes when not set). In Forever Fortitude and
+-- Divine Spirit last 1 hour (5 minutes left is a fair warning), Shadow Protection 10 minutes (1 minute left, or it
+-- would show half the time) and Fear Ward 3 minutes (only once it is gone, not all the time).
 local BUFFS = {
 	{ spell = "Power Word: Fortitude", also = { "Prayer of Fortitude" } },
 	{ spell = "Divine Spirit", also = { "Prayer of Spirit" } },
-	{ spell = "Shadow Protection", also = { "Prayer of Shadow Protection" } },
+	{ spell = "Shadow Protection", also = { "Prayer of Shadow Protection" }, rebuff = 60 }, -- lasts 10 min
 	{ spell = "Inner Fire", selfOnly = true },
 	{ spell = "Fear Ward", selfOnly = true, rebuff = 0 },
 }
