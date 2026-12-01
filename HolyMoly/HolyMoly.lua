@@ -775,7 +775,9 @@ local function SendSocial(kind)
 			return
 		end
 		values.heal = ShortNumber(heal)
-		values.deathnote = DeathNote()
+		-- After a wipe the game can keep the death list secret; then the line goes out without the death note
+		-- instead of not at all (every healing line ends in {deathnote}).
+		values.deathnote = DeathNote() or ""
 	elseif kind == "shield" then
 		local shield = TotalForLine(ABSORBS, "shield absorbs")
 		if not shield then
@@ -801,7 +803,9 @@ local function SendSocial(kind)
 	end
 	local line = PickSocial(kind, values)
 	if line then
-		ns.SendChat(line, channel)
+		ns.SendChat((line:gsub("%s+$", "")), channel)
+	else
+		print("Holy Moly: nothing to send for that right now.")
 	end
 end
 ns.SendSocial = SendSocial

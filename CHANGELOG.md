@@ -4,6 +4,7 @@ One section per release, newest first. The release workflow uses the section who
 
 ## Unreleased
 
+- Box v2: Report > Healing works after a wipe. When the game keeps the death list secret, the line goes out without the death note instead of not at all; if nothing fits, it says so in chat.
 - Buff check: when two or more people need Fortitude, Spirit or Shadow Protection and you carry a Sacred Candle, the button casts the group Prayer version on that party; otherwise the single-target buff. The tooltip shows the candles left.
 - Box v2: a fight timer in the header, counting up during a fight and then showing how long the last one took.
 - Settings: the HoT and shield panel checkboxes are gone with the panel; the Buff check description gives each buff's reminder time.
