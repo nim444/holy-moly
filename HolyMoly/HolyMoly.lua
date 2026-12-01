@@ -60,6 +60,38 @@ local title = box:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 title:SetPoint("LEFT", logo, "RIGHT", 4, 0)
 title:SetText("Holy Moly")
 
+-- Fight timer in the header: counts up during a fight (our own clock, so never secret), then shows how long the
+-- last fight took, until the next one starts.
+local fightTimer = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+fightTimer:SetPoint("TOPRIGHT", -32, -11)
+fightTimer:SetText("")
+local fightStartedAt, lastFightSeconds
+local function Clock(seconds)
+	seconds = math.floor(seconds)
+	return ("%d:%02d"):format(math.floor(seconds / 60), seconds % 60)
+end
+local function UpdateFightTimer()
+	if fightStartedAt then
+		fightTimer:SetText("Fight " .. Clock(GetTime() - fightStartedAt))
+		fightTimer:SetTextColor(1, 0.82, 0.3)
+	elseif lastFightSeconds then
+		fightTimer:SetText("Last " .. Clock(lastFightSeconds))
+		fightTimer:SetTextColor(0.71, 0.66, 0.53)
+	end
+end
+local fightClock = CreateFrame("Frame")
+fightClock:RegisterEvent("PLAYER_REGEN_DISABLED")
+fightClock:RegisterEvent("PLAYER_REGEN_ENABLED")
+fightClock:SetScript("OnEvent", function(_, event)
+	if event == "PLAYER_REGEN_DISABLED" then
+		fightStartedAt = GetTime()
+	elseif fightStartedAt then
+		lastFightSeconds = GetTime() - fightStartedAt
+		fightStartedAt = nil
+	end
+	UpdateFightTimer()
+end)
+
 local divider = box:CreateTexture(nil, "ARTWORK")
 divider:SetTexture("Interface\\Common\\UI-TooltipDivider-Transparent")
 divider:SetPoint("TOPLEFT", 8, -22)
@@ -156,6 +188,7 @@ end
 local reportedError = false
 
 local function Refresh()
+	pcall(UpdateFightTimer)
 	if not playerGUID then
 		return
 	end

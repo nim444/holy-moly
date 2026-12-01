@@ -4,6 +4,8 @@ One section per release, newest first. The release workflow uses the section who
 
 ## Unreleased
 
+- Box v2: a fight timer in the header, counting up during a fight and then showing how long the last one took.
+- Settings: the HoT and shield panel checkboxes are gone with the panel; the Buff check description gives each buff's reminder time.
 - Box v2: a compact box. Healing, Shields, Dispels and Deaths (with how many you raised) in two columns; "Send to" S/Y/P/R; four line buttons: Report (a menu: Healing, Shields or Dispels, with real numbers), Supplies (asks for mana potions, flasks or elixirs), Thanks (a menu: during the run or at the end) and Low mana (every line starts "Low mana:").
 - Lines rewritten in a calm healer's voice. The Healing report never says nobody died when someone did: it says "3 went down, 3 got back up." from the real deaths and your Resurrection casts.
 - The HoT and shield panel under the box and the box's mana rows are gone (your mana stays on the heal buttons' bar and your own mana bar). The low-mana message after a fight starts with "Low mana:" too.

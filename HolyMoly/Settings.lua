@@ -251,10 +251,8 @@ local function RegisterPanel()
 	Checkbox("healGridRange", "Gray when out of range", "A heal button turns gray while that person is beyond about 40 yards, the range of your heals. Works in combat.")
 	Checkbox("healGridDebuffs", "Debuffs you can dispel", "A glow in the debuff's color around a heal button (Magic blue, Disease brown, Curse purple, Poison green) and up to three icons of debuffs you can remove, with their time left. Works in combat. A change made in combat waits for the fight to end.")
 
-	Header("Timers and buffs")
-	Checkbox("timers", "HoT and shield timers", "The panel under the box with your heals over time and shields on each person.")
-	Checkbox("dispels", "Show debuffs you can dispel", "Adds debuffs you can remove to the timers panel, with a red border.")
-	Checkbox("buffCheck", "Buff check", "Out of combat, buttons for Priest buffs someone in the group is missing or has under 5 minutes left on.")
+	Header("Buffs")
+	Checkbox("buffCheck", "Buff check", "Out of combat, buttons under the box for Priest buffs someone in the group is missing or about to lose: Fortitude and Divine Spirit at 5 minutes left (they last 1 hour), Shadow Protection at 1 minute (it lasts 10), Fear Ward once it is gone.")
 
 	Header("Mana")
 	Checkbox("manaBar", "Mana bar", "Your mana as its own bar, in and out of a group: blue, orange under the low-mana threshold, with your mana percent and what's missing (\"-850\", or \"Full\"). Drag it to move it.")
