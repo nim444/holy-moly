@@ -12,12 +12,17 @@ local _, ns = ...
 -- Divine Spirit last 1 hour (5 minutes left is a fair warning), Shadow Protection 10 minutes (1 minute left, or it
 -- would show half the time) and Fear Ward 3 minutes (only once it is gone, not all the time).
 local BUFFS = {
-	{ spell = "Power Word: Fortitude", also = { "Prayer of Fortitude" } },
-	{ spell = "Divine Spirit", also = { "Prayer of Spirit" } },
-	{ spell = "Shadow Protection", also = { "Prayer of Shadow Protection" }, rebuff = 60 }, -- lasts 10 min
+	{ spell = "Power Word: Fortitude", also = { "Prayer of Fortitude" }, group = "Prayer of Fortitude" },
+	{ spell = "Divine Spirit", also = { "Prayer of Spirit" }, group = "Prayer of Spirit" },
+	{ spell = "Shadow Protection", also = { "Prayer of Shadow Protection" }, group = "Prayer of Shadow Protection",
+		rebuff = 60 }, -- lasts 10 min
 	{ spell = "Inner Fire", selfOnly = true },
 	{ spell = "Fear Ward", selfOnly = true, rebuff = 0 },
 }
+-- "group" is the party-wide version for one Sacred Candle; the button casts it when at least GROUP_AT people need
+-- the buff, you know the spell and a candle is in the bags.
+local SACRED_CANDLE = 17029
+local GROUP_AT = 2
 local BUTTON_SIZE = 24
 local CHECK_SECONDS = 2
 local REBUFF_SECONDS = 5 * 60
@@ -54,7 +59,11 @@ local function GetButton(index)
 		if #self.expiring > 0 then
 			GameTooltip:AddLine("Running out on: " .. table.concat(self.expiring, ", "), 1, 0.82, 0, true)
 		end
-		GameTooltip:AddLine("Click to cast on " .. self.targetName .. ".", 0.6, 0.8, 1)
+		if self.candles then
+			GameTooltip:AddLine(("Group buff: uses a Sacred Candle (%d left)."):format(self.candles), 0.6, 1, 0.6, true)
+		end
+		GameTooltip:AddLine("Click to cast on " .. self.targetName .. (self.candles and " and their party." or "."),
+			0.6, 0.8, 1)
 		GameTooltip:Show()
 	end)
 	button:SetScript("OnLeave", GameTooltip_Hide)
@@ -137,12 +146,20 @@ local function Update()
 			if target then
 				shown = shown + 1
 				local button = GetButton(shown)
-				button.spell, button.missing, button.expiring, button.targetName =
-					buff.spell, missing, expiring, targetName
-				button:SetAttribute("spell", buff.spell)
-				button:SetAttribute("unit", target)
-				button.icon:SetTexture(C_Spell.GetSpellTexture(buff.spell))
 				local count = #missing + #expiring
+				-- The group version when it pays off: enough people need it, you know it, and a candle is in the bags.
+				local spell, candles = buff.spell, nil
+				if buff.group and count >= GROUP_AT and Knows(buff.group) then
+					local have = C_Item.GetItemCount(SACRED_CANDLE)
+					if have and not issecretvalue(have) and have > 0 then
+						spell, candles = buff.group, have
+					end
+				end
+				button.spell, button.missing, button.expiring, button.targetName, button.candles =
+					spell, missing, expiring, targetName, candles
+				button:SetAttribute("spell", spell)
+				button:SetAttribute("unit", target)
+				button.icon:SetTexture(C_Spell.GetSpellTexture(spell))
 				button.count:SetText(count > 1 and count or "")
 				button:SetAlpha(inRange and 1 or 0.5)
 				button:Show()

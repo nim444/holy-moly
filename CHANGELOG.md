@@ -4,6 +4,7 @@ One section per release, newest first. The release workflow uses the section who
 
 ## Unreleased
 
+- Buff check: when two or more people need Fortitude, Spirit or Shadow Protection and you carry a Sacred Candle, the button casts the group Prayer version on that party; otherwise the single-target buff. The tooltip shows the candles left.
 - Box v2: a fight timer in the header, counting up during a fight and then showing how long the last one took.
 - Settings: the HoT and shield panel checkboxes are gone with the panel; the Buff check description gives each buff's reminder time.
 - Box v2: a compact box. Healing, Shields, Dispels and Deaths (with how many you raised) in two columns; "Send to" S/Y/P/R; four line buttons: Report (a menu: Healing, Shields or Dispels, with real numbers), Supplies (asks for mana potions, flasks or elixirs), Thanks (a menu: during the run or at the end) and Low mana (every line starts "Low mana:").
