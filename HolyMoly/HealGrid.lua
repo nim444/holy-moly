@@ -950,20 +950,185 @@ local function ComeCloseMacro(unit)
 	return SLASH[channel] .. " " .. COME_CLOSE_LINE:format(name)
 end
 
+-- Spell ranks: Low, Mid or High (a selector above the heal buttons) picks which rank of a ranked heal the clicks
+-- cast, to save mana on small heals. High casts the spell by name, which is the top rank you know. Low and Mid take
+-- the rank a quarter and half way up the ranks you know: Flash Heal 2 and 4 of 7, Greater Heal 2 and 3 of 5, Heal 1
+-- and 2 of 4, Renew and Power Word: Shield 3 and 5 of 10. The ranks are the Classic spell IDs, each checked against
+-- the spell's name and whether you know it; a spell with none found casts its top rank on every setting.
+local RANK_IDS = {
+	["Lesser Heal"] = { 2050, 2052, 2053 },
+	["Heal"] = { 2054, 2055, 6063, 6064 },
+	["Greater Heal"] = { 2060, 10963, 10964, 10965, 25314 },
+	["Flash Heal"] = { 2061, 9472, 9473, 9474, 10915, 10916, 10917 },
+	["Renew"] = { 139, 6074, 6075, 6076, 6077, 6078, 10927, 10928, 10929, 25315 },
+	["Power Word: Shield"] = { 17, 592, 600, 3747, 6065, 6066, 10898, 10899, 10900, 10901 },
+}
+local TIERS = { "LOW", "MID", "HIGH" }
+local TIER_LABELS = { LOW = "Low", MID = "Mid", HIGH = "High" }
+
+local function IsKnownID(id)
+	local name = C_Spell.GetSpellName(id)
+	if not name or issecretvalue(name) then
+		return false
+	end
+	local ok, known = pcall(C_SpellBook.IsSpellKnown, id)
+	if ok and not issecretvalue(known) and known then
+		return true
+	end
+	if IsSpellKnown then
+		local okOld, knownOld = pcall(IsSpellKnown, id)
+		return okOld and not issecretvalue(knownOld) and knownOld == true
+	end
+	return false
+end
+
+-- The rank numbers of spell you know, lowest first (empty for a spell without ranks or none found).
+local function KnownRanks(spell)
+	local ranks = {}
+	for rank, id in ipairs(RANK_IDS[spell] or {}) do
+		if C_Spell.GetSpellName(id) == spell and IsKnownID(id) then
+			ranks[#ranks + 1] = rank
+		end
+	end
+	return ranks
+end
+
+-- What a click casts on a tier: "Flash Heal(Rank 4)", or the plain name for High and for spells without ranks.
+local function RankedSpell(spell, tier)
+	if not spell or tier == "HIGH" then
+		return spell
+	end
+	local ranks = KnownRanks(spell)
+	if #ranks < 2 then
+		return spell
+	end
+	local index = math.ceil(#ranks / (tier == "LOW" and 4 or 2))
+	return ("%s(Rank %d)"):format(spell, ranks[index])
+end
+ns.RankedSpell = RankedSpell
+
+local function CurrentTier()
+	local tier = ns.Get("healRank")
+	return TIER_LABELS[tier] and tier or "HIGH"
+end
+
+-- Each button keeps every tier's spell in "hm-<TIER>-<attribute>"; the selector copies the chosen tier's into the
+-- live attributes in a secure snippet, so switching works in combat too.
+local rankControl = CreateFrame("Frame", nil, grid, "SecureHandlerAttributeTemplate")
+rankControl:SetAttribute("na", #CLICKS)
+for i, click in ipairs(CLICKS) do
+	rankControl:SetAttribute("a" .. i, click.spell)
+end
+rankControl:SetAttribute("_onattributechanged", [=[
+	if name ~= "tier" or not value then
+		return
+	end
+	for i = 1, self:GetAttribute("nb") or 0 do
+		local button = self:GetFrameRef("b" .. i)
+		for j = 1, self:GetAttribute("na") do
+			local attribute = self:GetAttribute("a" .. j)
+			button:SetAttribute(attribute, button:GetAttribute("hm-" .. value .. "-" .. attribute))
+		end
+	end
+]=])
+
 local function ApplySpells()
+	local tier = CurrentTier()
 	for _, click in ipairs(CLICKS) do
 		local actionType, spell = ClickAction(ns.Get(click.key))
 		click.action = actionType
 		click.text = (actionType == "target" and "Target") or (actionType == "macro" and "Tell them to come close")
 			or spell
+		click.ranked = {}
+		for _, t in ipairs(TIERS) do
+			click.ranked[t] = actionType == "spell" and RankedSpell(spell, t) or spell
+		end
 		for _, button in ipairs(buttons) do
 			local macro = actionType == "macro" and ComeCloseMacro(button.unit) or nil
 			button:SetAttribute(click.type, (actionType ~= "macro" or macro) and actionType or nil)
-			button:SetAttribute(click.spell, spell)
+			for _, t in ipairs(TIERS) do
+				button:SetAttribute("hm-" .. t .. "-" .. click.spell, click.ranked[t])
+			end
+			button:SetAttribute(click.spell, click.ranked[tier])
 			button:SetAttribute(click.macrotext, macro)
 		end
 	end
+	rankControl:SetAttribute("tier", tier)
 end
+
+-- The selector: three buttons in a row above the heal buttons. A click switches in combat too (secure snippet);
+-- the choice is saved after the click and the lit button follows it.
+local rankBar = CreateFrame("Frame", nil, grid)
+rankBar:SetPoint("BOTTOMLEFT", grid, "TOPLEFT", 0, 2)
+rankBar:SetHeight(HANDLE_HEIGHT + 2)
+local rankButtons = {}
+
+local function PaintRanks()
+	local tier = CurrentTier()
+	for _, button in ipairs(rankButtons) do
+		local on = button.tier == tier
+		button.label:SetTextColor(on and 1 or 0.6, on and 0.82 or 0.6, on and 0.3 or 0.6)
+		button.mark:SetShown(on)
+	end
+end
+
+local function RankTooltip(self)
+	GameTooltip:SetOwner(self, "ANCHOR_TOP")
+	GameTooltip:SetText("Spell ranks: " .. TIER_LABELS[self.tier])
+	GameTooltip:AddLine("Lower ranks cost less mana. Switches in combat too.", 1, 1, 1, true)
+	local shown = {}
+	for _, click in ipairs(CLICKS) do
+		local spell = click.action == "spell" and click.text
+		if spell and not shown[spell] then
+			shown[spell] = true
+			GameTooltip:AddDoubleLine(spell, click.ranked and click.ranked[self.tier] ~= spell
+				and click.ranked[self.tier]:match("%((.-)%)") or "Top rank", 0.6, 0.8, 1, 1, 1, 1)
+		end
+	end
+	GameTooltip:Show()
+end
+
+local function SizeRankBar()
+	local width = PARTY_COLUMNS * ButtonWidth() + (PARTY_COLUMNS - 1) * GAP
+	rankBar:SetWidth(width)
+	local each = (width - 2 * GAP) / #TIERS
+	for i, button in ipairs(rankButtons) do
+		button:ClearAllPoints()
+		button:SetSize(each, HANDLE_HEIGHT + 2)
+		button:SetPoint("LEFT", (i - 1) * (each + GAP), 0)
+	end
+end
+
+for i, tier in ipairs(TIERS) do
+	local button = CreateFrame("Button", nil, rankBar, "SecureHandlerClickTemplate")
+	button.tier = tier
+	button:SetAttribute("tier", tier)
+	button:SetFrameRef("control", rankControl)
+	button:SetAttribute("_onclick", [=[
+		self:GetFrameRef("control"):SetAttribute("tier", self:GetAttribute("tier"))
+	]=])
+	local background = button:CreateTexture(nil, "BACKGROUND")
+	background:SetAllPoints()
+	background:SetColorTexture(0, 0, 0, 0.55)
+	button.mark = button:CreateTexture(nil, "BORDER")
+	button.mark:SetAllPoints()
+	button.mark:SetColorTexture(0.55, 0.42, 0.12, 0.6)
+	button.label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	button.label:SetPoint("CENTER")
+	button.label:SetText(TIER_LABELS[tier])
+	button:SetHighlightTexture("Interface\\Buttons\\UI-Listbox-Highlight2", "ADD")
+	button:HookScript("OnClick", function(self)
+		HolyMolyDB.settings.healRank = self.tier
+		PaintRanks()
+		if GameTooltip:IsOwned(self) then
+			RankTooltip(self)
+		end
+	end)
+	button:SetScript("OnEnter", RankTooltip)
+	button:SetScript("OnLeave", GameTooltip_Hide)
+	rankButtons[i] = button
+end
+SizeRankBar()
 
 -- Prints what each click is set to, read back from a button's secure attributes, and starts the cast check.
 function ns.CheckHealButtons()
@@ -1267,7 +1432,12 @@ local function Build()
 		raidButtons[i] = buttons[#buttons]
 	end
 
+	for i, button in ipairs(buttons) do
+		rankControl:SetFrameRef("b" .. i, button)
+	end
+	rankControl:SetAttribute("nb", #buttons)
 	ApplySpells()
+	PaintRanks()
 	LayoutParty()
 	QueueUpdate()
 end
@@ -1286,6 +1456,23 @@ local SAMPLE = {
 			{ "Magic", "Interface\\Icons\\Spell_Shadow_ShadowWordPain" } } },
 	{ name = "Thornwood", class = "DRUID", health = 0, max = 3300 },
 }
+-- The 10-man preview: two tanks, two healers and six damage dealers, laid out like a small raid (see LayoutSmallRaid).
+local SAMPLE_10 = {
+	{ name = "Ironhide", class = "WARRIOR", health = 0.58, max = 5200, tank = true, soul = 9, renew = 12 },
+	{ name = "Grumbar", class = "WARRIOR", health = 0.92, max = 4900, tank = true },
+	{ name = "Lumina", class = "PRIEST", health = 1, max = 3100, healer = true },
+	{ name = "Mossbeard", class = "DRUID", health = 0.74, max = 3300, healer = true, far = true },
+	{ name = "Quickstep", class = "ROGUE", health = 0.22, max = 2800, renew = 6,
+		debuffs = { { "Magic", "Interface\\Icons\\Spell_Frost_FrostNova" } } },
+	{ name = "Emberly", class = "MAGE", health = 0.81, max = 2600,
+		debuffs = { { "Disease", "Interface\\Icons\\Spell_Shadow_CallofBone" } } },
+	{ name = "Vexis", class = "WARLOCK", health = 0.65, max = 2900 },
+	{ name = "Swiftshot", class = "HUNTER", health = 1, max = 3000 },
+	{ name = "Frostia", class = "MAGE", health = 0.47, max = 2500 },
+	{ name = "Thornwood", class = "ROGUE", health = 0, max = 2700 },
+}
+local previewSize = 5
+
 -- The preview draws the debuff colors itself; the game's own table where it has one.
 local PREVIEW_DEBUFF_COLORS = {
 	Magic = { 0.2, 0.6, 1 }, Curse = { 0.6, 0, 1 }, Disease = { 0.6, 0.4, 0 }, Poison = { 0, 0.6, 0 },
@@ -1404,29 +1591,64 @@ local function FillPreviewButton(button, sample)
 	PreviewDebuffs(button, sample.debuffs or {})
 end
 
--- Lays the sample out like a party: the tank alone on the first row, everyone else two by two under them.
+-- Lays the sample out like the real buttons: a party has the tank alone on the first row and everyone else two by
+-- two; the 10-man has each tank on its own row, then the healers and the damage dealers two by two.
 local function LayoutPreview()
+	local sample = previewSize == 10 and SAMPLE_10 or SAMPLE
+	local full = PARTY_COLUMNS * ButtonWidth() + (PARTY_COLUMNS - 1) * GAP
 	preview:SetScale(ns.Get("healGridScale"))
-	preview:SetSize(PARTY_COLUMNS * ButtonWidth() + (PARTY_COLUMNS - 1) * GAP, HANDLE_HEIGHT + 3 * (BUTTON_HEIGHT + GAP))
-	for i, sample in ipairs(SAMPLE) do
+	local row, part, slot = 0, nil, 0
+	for i, person in ipairs(sample) do
 		local button = previewButtons[i]
 		if not button then
 			button = CreateFrame("Frame", nil, previewParty)
 			BuildLook(button)
 			previewButtons[i] = button
 		end
-		if sample.tank then
-			Place(button, 0, 0, PARTY_COLUMNS * ButtonWidth() + (PARTY_COLUMNS - 1) * GAP)
-		else
-			Place(button, (i - 2) % PARTY_COLUMNS, 1 + math.floor((i - 2) / PARTY_COLUMNS))
+		local kind = person.tank and "tank" or (previewSize == 10 and person.healer and "healer") or "other"
+		if kind ~= part then
+			if part and slot % PARTY_COLUMNS ~= 0 then
+				row = row + 1
+			end
+			if part and previewSize == 10 and kind ~= "tank" then
+				row = row + 0.25
+			end
+			part, slot = kind, 0
 		end
-		FillPreviewButton(button, sample)
+		if kind == "tank" then
+			Place(button, 0, row, full)
+			row = row + 1
+		else
+			Place(button, slot % PARTY_COLUMNS, row)
+			slot = slot + 1
+			if slot % PARTY_COLUMNS == 0 then
+				row = row + 1
+			end
+		end
+		button:Show()
+		FillPreviewButton(button, person)
 	end
+	for i = #sample + 1, #previewButtons do
+		previewButtons[i]:Hide()
+	end
+	if slot % PARTY_COLUMNS ~= 0 then
+		row = row + 1
+	end
+	preview:SetSize(full, HANDLE_HEIGHT + row * (BUTTON_HEIGHT + GAP))
+end
+
+-- Any error while drawing the preview is printed instead of leaving it silently empty.
+local function SafeLayoutPreview()
+	local ok, err = pcall(LayoutPreview)
+	if not ok then
+		print("Holy Moly preview error: " .. tostring(err))
+	end
+	return ok
 end
 
 local function RefreshPreview()
 	if preview:IsShown() then
-		LayoutPreview()
+		SafeLayoutPreview()
 	end
 end
 
@@ -1451,13 +1673,20 @@ local function HidePreview()
 end
 
 local hookedSettings = false
--- fromSettings: beside the settings window, gone when it closes. Otherwise where the heal buttons sit.
-local function ShowPreview(fromSettings)
+-- fromSettings: beside the settings window (right of it, or left when there is no room), gone when it closes.
+-- Otherwise where the heal buttons sit. size: 5 (a party) or 10 (a 10-man).
+local function ShowPreview(fromSettings, size)
 	previewFromSettings = fromSettings
+	previewSize = size == 10 and 10 or 5
 	preview:ClearAllPoints()
 	local settingsPanel = fromSettings and SettingsPanel
-	if settingsPanel then
-		preview:SetPoint("TOPLEFT", settingsPanel, "TOPRIGHT", 12, 0)
+	if settingsPanel and settingsPanel:IsShown() then
+		local room = UIParent:GetRight() - (settingsPanel:GetRight() or 0)
+		if room > 2 * ButtonWidth() * ns.Get("healGridScale") + 24 then
+			preview:SetPoint("TOPLEFT", settingsPanel, "TOPRIGHT", 12, 0)
+		else
+			preview:SetPoint("TOPRIGHT", settingsPanel, "TOPLEFT", -12, 0)
+		end
 		if not hookedSettings then
 			hookedSettings = true
 			settingsPanel:HookScript("OnHide", function()
@@ -1472,15 +1701,20 @@ local function ShowPreview(fromSettings)
 	end
 	sinceFlash = FLASH_EVERY - 0.5
 	preview:Show()
-	LayoutPreview()
+	preview:Raise()
+	if not SafeLayoutPreview() then
+		HidePreview()
+	end
 end
 
--- The settings' Preview button (fromSettings) and /holy preview: shows the preview, or hides it when it is showing.
-function ns.TogglePreview(fromSettings)
-	if preview:IsShown() then
+-- The settings' Preview buttons (fromSettings) and /holy preview [10]: shows the preview of that size, switches to
+-- it when the other size is showing, or hides it when the same size is showing.
+function ns.TogglePreview(fromSettings, size)
+	size = size == 10 and 10 or 5
+	if preview:IsShown() and previewSize == size then
 		HidePreview()
 	else
-		ShowPreview(fromSettings)
+		ShowPreview(fromSettings, size)
 	end
 end
 
@@ -1544,6 +1778,7 @@ end)
 -- made during a fight waits for its end.
 local function Relayout()
 	SizeGrid()
+	SizeRankBar()
 	for _, button in ipairs(buttons) do
 		Place(button, button.column, button.row)
 	end

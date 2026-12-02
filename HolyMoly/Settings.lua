@@ -18,6 +18,7 @@ local DEFAULTS = {
 	healGridWidth = 120, -- one heal button's width; a party's tank row spans two
 	healGridStyle = "GILDED", -- "CLASSIC", "GILDED" or "CLASS" (gilded with class colors), see HealGrid.lua
 	healGridPercent = 30,
+	healRank = "HIGH", -- the spell ranks the heal clicks cast: "LOW", "MID" or "HIGH" (the selector above the buttons)
 	healLeft = "Flash Heal", -- a spell name, "BIGGEST" (the biggest heal known) or "TARGET"
 	healShiftLeft = "Lesser Heal",
 	healMiddle = "Renew",
@@ -222,9 +223,13 @@ local function RegisterPanel()
 		{ "GILDED", "2. Gilded" },
 		{ "CLASS", "3. Gilded, class colors" },
 	})
-	Button("Preview", "Show preview", "Shows a sample party with the chosen bar style, width, size and threshold beside these settings, until you close them or click again. /holy preview shows it where the heal buttons sit, for screenshots.", function()
-		ns.TogglePreview(true)
+	Button("Preview", "Party of 5", "Shows a sample party with the chosen bar style, width, size and threshold beside these settings, until you close them or click again. /holy preview shows it where the heal buttons sit, for screenshots.", function()
+		ns.TogglePreview(true, 5)
 	end)
+	Button("Preview 10-man", "Raid of 10", "Shows a sample 10-man: each tank on its own row, then the healers and the damage dealers two by two. /holy preview 10 shows it where the heal buttons sit.", function()
+		ns.TogglePreview(true, 10)
+	end)
+
 	Slider("healGridScale", "Size", "Makes the heal buttons bigger or smaller, apart from the box.", 0.6, 2, 0.05,
 		function(value) return Percent(value * 100 + 0.5) end)
 	Slider("healGridWidth", "Width", "How wide each heal button is, for longer names or a narrower grid. In a party the tank's button spans two. A change made in combat waits for the fight to end.",
