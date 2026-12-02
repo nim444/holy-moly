@@ -10,7 +10,6 @@ local DEFAULTS = {
 	scale = 1,
 	minimapButton = true,
 	reportChannel = "YELL", -- the social row's chat: "SAY", "YELL", "PARTY" or "RAID" (old saves may say "GROUP")
-	keptUp = true,
 	timers = false, -- box v2: the panel under the box is gone (migrated off once, see MigrateBoxV2)
 	dispels = true,
 	buffCheck = true,
@@ -215,7 +214,6 @@ local function RegisterPanel()
 		{ "PARTY", "Party (instance chat in a finder group)" },
 		{ "RAID", "Raid (party chat outside a raid)" },
 	})
-	Checkbox("keptUp", "Name who you kept up", "Lets the Healing report name the three others you healed most, as \"A, B and C\".")
 
 	Header("Heal buttons")
 	Checkbox("healGrid", "Heal buttons", "A button for each party or raid member that lights up red below the threshold. Click it to heal them, also in combat. Hold Alt over a button to see what each click does. Shift-click the minimap button or type /holy heals to turn them on or off quickly (in combat it happens when the fight ends).")

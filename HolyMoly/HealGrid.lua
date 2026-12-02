@@ -1055,11 +1055,90 @@ local function Subgroup(index)
 	end
 end
 
--- The raid layout: one row per group, your own group on the top row, then a small gap and the other groups in order,
--- so you heal your group first and still see everyone. Runs out of combat like the party layout; a group change
+-- A small raid (up to SMALL_RAID people, a 10-man): by role instead of by group. Each tank alone and full width on
+-- its own row, then the healers two by two, then everyone else two by two, with a small gap between the parts.
+-- Healer means the game's HEALER role, and you always count as one (you're the Priest running this). Anyone
+-- without a role, or with a role the game keeps secret, goes with the damage dealers.
+local SMALL_RAID = 10
+local SMALL_COLUMNS = 2
+local ROLE_GAP = 0.25
+
+local function IsHealer(button)
+	local ok, isMe = pcall(UnitIsUnit, button.unit, "player")
+	if ok and not issecretvalue(isMe) and isMe then
+		return true
+	end
+	if UnitGroupRolesAssigned then
+		local role = UnitGroupRolesAssigned(button.unit)
+		return not issecretvalue(role) and role == "HEALER"
+	end
+	return false
+end
+
+local function LayoutSmallRaid(present)
+	local tanks, healers, others = {}, {}, {}
+	for _, button in ipairs(present) do
+		local okTank, tank = pcall(IsTank, button.unit)
+		if okTank and tank then
+			tanks[#tanks + 1] = button
+		elseif IsHealer(button) then
+			healers[#healers + 1] = button
+		else
+			others[#others + 1] = button
+		end
+	end
+	local key = "small:"
+	for _, part in ipairs({ tanks, healers, others }) do
+		for _, button in ipairs(part) do
+			key = key .. button.unit .. ","
+		end
+		key = key .. ";"
+	end
+	if key == lastRaidLayout then
+		return
+	end
+	lastRaidLayout = key
+	local full = SMALL_COLUMNS * ButtonWidth() + (SMALL_COLUMNS - 1) * GAP
+	local row = 0
+	for _, button in ipairs(tanks) do
+		Place(button, 0, row, full)
+		row = row + 1
+	end
+	for _, part in ipairs({ healers, others }) do
+		if #part > 0 then
+			if row > 0 then
+				row = row + ROLE_GAP
+			end
+			for i, button in ipairs(part) do
+				Place(button, (i - 1) % SMALL_COLUMNS, row + math.floor((i - 1) / SMALL_COLUMNS))
+			end
+			row = row + math.ceil(#part / SMALL_COLUMNS)
+		end
+	end
+	local slot = 0
+	for _, button in ipairs(raidButtons) do
+		if not UnitExists(button.unit) then
+			Place(button, slot % SMALL_COLUMNS, row + math.floor(slot / SMALL_COLUMNS))
+			slot = slot + 1
+		end
+	end
+end
+
+-- The raid layout (over SMALL_RAID people): one row per group, your own group on the top row, then a small gap and
+-- the other groups in order, so you heal your group first and still see everyone. Runs out of combat like the party layout; a group change
 -- during a fight waits for its end. If the game names no groups, the buttons keep their order by raid number.
 local function LayoutRaid()
 	if InCombatLockdown() or #raidButtons == 0 or not IsInRaid() then
+		return
+	end
+	local present = {}
+	for _, button in ipairs(raidButtons) do
+		if UnitExists(button.unit) then
+			present[#present + 1] = button
+		end
+	end
+	if #present <= SMALL_RAID then
+		LayoutSmallRaid(present)
 		return
 	end
 	local mine

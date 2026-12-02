@@ -4,6 +4,9 @@ One section per release, newest first. The release workflow uses the section who
 
 ## Unreleased
 
+- Heal buttons in a 10-man (a raid of 10 or fewer): laid out by role. Each tank alone and full width on its own row, then the healers two by two (you always count as one), then the damage dealers two by two. Bigger raids keep one row per group.
+- Box v2: new report lines with raid markers: green triangle for Healing, yellow star for Shields, purple diamond for Dispels, orange circle for Supplies. Three lines each, picked at random.
+- Box v2: the Healing report no longer mentions deaths, and the "Name who you kept up" setting is gone.
 - Box v2: Report > Healing works after a wipe. When the game keeps the death list secret, the line goes out without the death note instead of not at all; if nothing fits, it says so in chat.
 - Buff check: when two or more people need Fortitude, Spirit or Shadow Protection and you carry a Sacred Candle, the button casts the group Prayer version on that party; otherwise the single-target buff. The tooltip shows the candles left.
 - Box v2: a fight timer in the header, counting up during a fight and then showing how long the last one took.

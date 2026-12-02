@@ -532,36 +532,32 @@ local resetButton = IconButton("Interface\\AddOns\\HolyMoly\\Media\\Trash.tga", 
 resetButton:SetPoint("TOPRIGHT", -10, -8)
 
 -- The line buttons (box v2): Report (Healing, Shields or Dispels), Supplies, Thanks (during or at the end of the run)
--- and Low mana. Lines are calm and short, in a healer's voice, and never claim what didn't happen: {deathnote} is
--- worked out from the real deaths and the players you raised. Placeholders: {heal} the healing total, {shield} the
--- damage your shields absorbed, {dispels} the debuffs you removed, {mana} the mana the last fight cost, {pct} your
--- mana percent, {names} the three others you healed most as "A, B and C". A line is only picked when everything it
--- names is known right now. Each click sends one line at random, never the same twice in a row.
+-- and Low mana. Lines are short, in a healer's voice, and never claim what didn't happen (no death counts: the game
+-- keeps deaths secret too often). Placeholders: {heal} the healing total, {shield} the damage your shields absorbed,
+-- {dispels} the debuffs you removed, {pct} your mana percent. Raid markers lead each report so it stands out in chat:
+-- {triangle} green for healing, {star} yellow for shields, {diamond} purple for dispels, {circle} orange for supplies.
+-- A line is only picked when everything it names is known right now. Each click sends one line at random, never the
+-- same twice in a row.
 local SOCIAL_LINES = {
 	heal = {
-		"{heal} healed this run. {deathnote}",
-		"Healing report: {heal}. {deathnote}",
-		"Kept {names} standing: {heal} healing. {deathnote}",
-		"{heal} healing so far. {deathnote}",
-		"Run so far: {heal} healed. {deathnote}",
+		"{triangle} {heal} healing done this run. Keep it up.",
+		"{triangle} Holy Light report: {heal} healed. You're welcome.",
+		"{triangle} {heal} HP put back where it belongs.",
 	},
 	shield = {
-		"Shields soaked {shield} damage before it landed.",
-		"Shield report: {shield} damage absorbed this run.",
-		"{shield} damage stopped by shields so far.",
-		"Power Word: Shield took {shield} damage off you this run.",
+		"{star} Shields soaked {shield} damage before it touched you.",
+		"{star} {shield} damage never happened. Power Word: Shield says hi.",
+		"{star} Bubble count: {shield} absorbed.",
 	},
 	dispel = {
-		"{dispels} harmful effects removed this run.",
-		"Dispel report: {dispels} debuffs cleansed.",
-		"{dispels} magic effects and diseases cleared so far.",
+		"{diamond} {dispels} debuffs cleansed. Stay clean.",
+		"{diamond} {dispels} curses, poisons and plagues sent back where they came from.",
+		"{diamond} Dispel tally: {dispels}. Nothing sticks.",
 	},
 	supplies = {
-		"Healer request: any spare mana potions, flasks or elixirs? They keep everyone alive longer.",
-		"If anyone has spare mana potions or a wisdom elixir, I'll put them to good use.",
-		"Mana potions or flasks are always welcome. Every one is more healing for the group.",
-		"This run cost me {mana} mana. Spare mana potions or elixirs are very welcome.",
-		"Running heavy on mana potions this run. Any spares are appreciated.",
+		"{circle} Healer request: spare mana potions or water? Keeps you alive longer.",
+		"{circle} Mana is the healing budget. Spare potions welcome.",
+		"{circle} Fuel stop: any mana potions or Major Healing Potions to share?",
 	},
 	thanksMid = {
 		"Nice pull, keep it up.",
@@ -585,6 +581,8 @@ local SOCIAL_LINES = {
 		"Low mana. Give me a moment before the next pull.",
 	},
 }
+-- The raid markers' chat codes.
+local MARKERS = { star = "{rt1}", circle = "{rt2}", diamond = "{rt3}", triangle = "{rt4}" }
 ns.SOCIAL_LINES = SOCIAL_LINES
 
 -- 33143 -> "33.1k", 2000000 -> "2M"
@@ -615,48 +613,6 @@ function ns.SendChat(message, chatType)
 		print(("Holy Moly: %s failed: %s"):format(chatType:lower(), tostring(err)))
 	end
 	return sent
-end
-
-local TOP_HEALED = 3
-
--- "Nima Ka-Realm" -> "nimaka": compare names without spaces, punctuation, case or realm.
-local function NameKey(name)
-	return (name:gsub("%-.*$", ""):gsub("\194\160", ""):gsub("[%s%p]", ""):lower())
-end
-
-local function IsMe(name)
-	-- Also the bare first name: older self-casts were logged under it, before PlayerFullName existed.
-	local key = NameKey(name)
-	if key == NameKey(PlayerFullName()) or key == NameKey((UnitName("player"))) then
-		return true
-	end
-	-- A group member's name also works as a unit; ask the game whether it is us.
-	local ok, same = pcall(UnitIsUnit, name, "player")
-	return ok and not issecretvalue(same) and same == true
-end
-
--- The report names the three others you healed most (not yourself).
--- nil when there is nobody to name.
-local function KeptUpNames()
-	local ok, list = pcall(HealedTargets)
-	if not ok then
-		return nil
-	end
-	local names = {}
-	for _, entry in ipairs(list) do
-		if not IsMe(entry.name) then
-			names[#names + 1] = FirstName(entry.name)
-			if #names == TOP_HEALED then
-				break
-			end
-		end
-	end
-	if #names == 0 then
-		return nil
-	elseif #names == 1 then
-		return names[1]
-	end
-	return table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names]
 end
 
 -- The chat for the "GROUP" setting: instance chat in a dungeon-finder group, else raid or party; nil when solo.
@@ -703,7 +659,7 @@ local function PickSocial(kind, values)
 	for _, line in ipairs(SOCIAL_LINES[kind]) do
 		local fits = line ~= lastSocial[kind]
 		for key in line:gmatch("{(%a+)}") do
-			if key ~= "star" and values[key] == nil then
+			if not MARKERS[key] and values[key] == nil then
 				fits = false
 			end
 		end
@@ -718,26 +674,8 @@ local function PickSocial(kind, values)
 	lastSocial[kind] = line
 	-- A function replacement, so a "%" in a name can't be read as a pattern.
 	return (line:gsub("{(%a+)}", function(key)
-		return key == "star" and "{rt1}" or values[key]
+		return MARKERS[key] or values[key]
 	end))
-end
-
--- "Nobody went down." / "2 went down, 2 got back up." / "1 went down." from the real deaths (readable out of combat)
--- and the players you raised; nil while the deaths are secret.
-local function DeathNote()
-	local ok, deaths = pcall(GroupDeaths)
-	if not ok or not deaths then
-		return nil
-	end
-	local down, up = #deaths, RaisedCount()
-	if down == 0 then
-		return "Nobody went down."
-	elseif up >= down then
-		return ("%d went down, %d got back up."):format(down, down)
-	elseif up > 0 then
-		return ("%d went down, %d got back up."):format(down, up)
-	end
-	return ("%d went down."):format(down)
 end
 
 -- A total from the meter, shortened, for a line; nil (with the reason printed) when it can't be used now.
@@ -775,9 +713,6 @@ local function SendSocial(kind)
 			return
 		end
 		values.heal = ShortNumber(heal)
-		-- After a wipe the game can keep the death list secret; then the line goes out without the death note
-		-- instead of not at all (every healing line ends in {deathnote}).
-		values.deathnote = DeathNote() or ""
 	elseif kind == "shield" then
 		local shield = TotalForLine(ABSORBS, "shield absorbs")
 		if not shield then
@@ -790,16 +725,8 @@ local function SendSocial(kind)
 			return
 		end
 		values.dispels = tostring(dispels)
-	elseif kind == "supplies" then
-		local mana = ns.LastFightMana and ns.LastFightMana()
-		if mana and not issecretvalue(mana) and mana > 0 then
-			values.mana = ShortNumber(mana)
-		end
 	elseif kind == "mana" and ns.ManaPercentText then
 		values.pct = ns.ManaPercentText()
-	end
-	if kind == "heal" and ns.Get("keptUp") and not InCombatLockdown() then
-		values.names = KeptUpNames()
 	end
 	local line = PickSocial(kind, values)
 	if line then
