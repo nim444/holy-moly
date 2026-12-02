@@ -5,22 +5,18 @@ loads it on the Forever client and nowhere else, and the code is built around Fo
 
 ## What it does
 
-- **The box:** your healing, absorbs, dispels and group deaths since the last reset (from Blizzard's built-in
-  damage meter), a mana bar that glows red when mana runs low, and the mana your spells cost in the current or
-  last fight, with mana per minute. Drag it to move it; the trash button resets the totals (and Blizzard's
-  meter) after asking.
+- **The box:** a compact box with your healing, shield absorbs, dispels and group deaths (with how many you raised)
+  since the last reset, from Blizzard's built-in damage meter, and a fight timer in the header. Drag it to move it;
+  the trash button resets the totals (and Blizzard's meter) after asking.
 - **Hold Alt over the box:** healing per spell with icons, shares and overheal, who you healed and how often, and your
   recent fights with a comparison to the one before.
-- **Social row** along the bottom of the box: S, Y, P and R pick Say, Yell, Party or Raid (instance chat in a finder
-  group, party chat outside a raid), then four buttons send one short random line each, 20 of each kind, never the
-  same twice in a row, with the star raid icon: **Report** (your healing, with a joke), **Bill** (the invoice: healing,
-  the mana it cost, tips and potions welcome), **Thanks** (for the end of a good run) and **Drink** (wait for me, with
-  your mana percent when it can be read). Some lines name the three others you healed most, as [A, B, C]. Report and
-  Bill wait for the end of the fight; Thanks and Drink work any time.
+- **Line buttons** along the bottom of the box: S, Y, P and R pick Say, Yell, Party or Raid (instance chat in a finder
+  group, party chat outside a raid), then four buttons send one short random line, never the same twice in a row.
+  **Report** is a menu: Healing (green triangle), Shields (yellow star) or Dispels (purple diamond), each with your
+  real total; it waits for the end of the fight. **Supplies** asks for mana potions (orange circle), **Thanks** is a
+  menu for during or at the end of the run, and **Low mana** asks the group to wait, with your mana percent.
 - **Low mana after a fight:** when a fight ends with your mana under the low-mana threshold, a line in group chat
   asks them to wait before the next pull, with the /oom emote (both settings).
-- **Timers panel** under the box: debuffs you can dispel (red border), then your Renews, shields, other HoTs and
-  Weakened Soul on each group member, as icons with the game's own cooldown sweep.
 - **Buff check:** out of combat, buttons for Priest buffs someone in the group is missing or has under 5 minutes
   left on (Fortitude, Divine Spirit, Shadow Protection, Inner Fire, Fear Ward); a click casts it on the first one
   who needs it, missing before running out.
@@ -33,6 +29,9 @@ loads it on the Forever client and nowhere else, and the code is built around Fo
   close": it sends "<name>, come close to me! You are out of my range!" to the chat the box's S, Y, P and R letters
   pick (Yell by default; boss fights may block Say and Yell, Party still works). Each can be changed in the settings.
   Hold Alt over a button for its tooltip (who it is, what each click does).
+  **Spell ranks:** a Low / Mid / High row above the buttons picks the rank your clicks cast, to save mana: Low and Mid
+  take a rank a quarter and half way up the ones you know (Flash Heal 2 and 4, Greater Heal 2 and 3, Renew 3 and 5),
+  High the top rank. It switches in combat too; hover it to see each spell's rank.
   A button turns gray while that person is beyond about 40 yards, the range of your heals, also in combat ("Gray when
   out of range" in the settings).
   A debuff you can dispel shows on the button, also in combat: a glow around it in the debuff's color (Magic blue,
@@ -45,11 +44,14 @@ loads it on the Forever client and nowhere else, and the code is built around Fo
   (and the heal buttons' one) off in the settings' Mana section.
   Three bar styles: Classic, Gilded (a textured bar in a thin gold frame, a spark at the edge of the health, a gold
   flash when your heal lands) and Gilded with class colors. Shift-click the minimap button or `/holy heals` turns
-  the heal buttons on or off. The settings' Preview button shows a sample party in the chosen style beside the
-  settings; `/holy preview` shows it where the heal buttons sit, for screenshots.
+  the heal buttons on or off. The settings' preview buttons show a sample party of 5 or raid of 10 in the chosen
+  style beside the settings; `/holy preview` and `/holy preview 10` show it where the heal buttons sit, for
+  screenshots.
   The tank has a blue border and a shield mark: the tank role from the group finder, a raid's main tank, or whoever
   you mark with `/holy tank` (target them first; again to unmark, `/holy tank clear` to clear all).
-  Each shows health and percent; in a party the tank has the first row to themselves, the rest two by two.
+  In a party the tank has the first row to themselves, the rest two by two. In a 10-man each tank gets a full row,
+  then the healers two by two (you count as one), then the damage dealers two by two; bigger raids show one row per
+  group, yours first.
   Weakened Soul shows at the left of a button with its countdown, so you see when you can shield them again.
   It has its own position and size: drag it by the small Holy Moly icon at its top left, set its size in the settings apart from the box.
 - **Minimap button:** a click shows or hides the box, a right-click opens the settings; drag it around the
@@ -87,7 +89,7 @@ each click casts, with Ctrl + left and Ctrl + right for the dispels.
 | ![The box's tooltip after a fight](docs/screenshots/tooltip-after-fight.png) | ![Buff check](docs/screenshots/buff-check.png) |
 | Alt + hover the box after a fight: healing per spell, who you healed, recent fights. | Buff check: a missing Inner Fire, one click to cast it. |
 
-The speaker button's report in party chat and the "kept up" line:
+An older version's report in party chat (before the line buttons):
 
 ![Report in chat](docs/screenshots/report-in-chat.png)
 
