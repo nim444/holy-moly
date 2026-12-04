@@ -66,7 +66,13 @@ loads it on the Forever client and nowhere else, and the code is built around Fo
 
 ## Screenshots
 
-From WoW Forever at level 58 (22 Nov 2026).
+Blackrock Depths at level 60 (4 Dec 2026): the box, and the heal buttons with the five spell-rank levels and their
+PvP rank badges (Mid+ chosen), a role mark on every button, and the mana line under each mana user's name, orange
+under the low-mana threshold. Names in any alphabet show as the game writes them.
+
+![The box and heal buttons in Blackrock Depths](docs/screenshots/brd-heal-buttons.png)
+
+The ones below are from level 58 (22 Nov 2026).
 
 Stratholme: the heal buttons for a party. The tank has the first row to themselves (blue border, shield mark), each
 button shows the health they are missing ("-37"), and your mana sits on top.
