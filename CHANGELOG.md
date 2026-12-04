@@ -4,6 +4,7 @@ One section per release, newest first. The release workflow uses the section who
 
 ## Unreleased
 
+- Heal buttons: each spell-rank level shows a PvP rank badge left of its name, low to high (ranks 1, 4, 7, 10 and 14), in colour on the chosen level and gray on the others; text only where the client lacks the badges.
 - The box: deaths are counted by Holy Moly instead of Blizzard's meter, which also counted a hunter's Feign Death. Someone counts as dead after 10 seconds dead (not in Feign Death) or when still dead as the fight ends; each death once. The count shows during fights too and survives a /reload.
 - Heal buttons: a role mark left of the class icon for everyone: the tank's shield (moved from the right, where it covered the missing health), a cross for healers and a sword for damage dealers.
 - Heal buttons: the name is a size smaller, with a mana line under it for mana users: percent and mana left ("72% · 3.1K"), orange under the low-mana threshold, also in combat.

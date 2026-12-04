@@ -1114,6 +1114,17 @@ local TIER_COLORS = {
 	MIDPLUS = { 0.95, 0.5, 0.15 },
 	HIGH = { 0.9, 0.2, 0.15 },
 }
+-- Each level's PvP rank badge, low to high (the honor ranks' insignia 1, 4, 7, 10 and 14), left of its label. Only
+-- where the client has the badge files; otherwise the label stands alone.
+local TIER_BADGES = { LOW = 1, LOWPLUS = 4, MID = 7, MIDPLUS = 10, HIGH = 14 }
+local TIER_BADGE_SIZE = 12
+local function BadgeFile(rank)
+	local ok, id = pcall(GetFileIDFromPath, ("Interface\\PvPRankBadges\\PvPRank%02d"):format(rank))
+	if ok and id and not issecretvalue(id) and id ~= 0 then
+		return id
+	end
+	return nil
+end
 
 local function IsKnownID(id)
 	local name = C_Spell.GetSpellName(id)
@@ -1223,6 +1234,10 @@ local function PaintRanks()
 		local on = button.tier == tier
 		local color = TIER_COLORS[button.tier]
 		button.mark:SetAlpha(on and 0.85 or 0.22)
+		if button.badge then
+			pcall(button.badge.SetDesaturated, button.badge, not on)
+			button.badge:SetAlpha(on and 1 or 0.6)
+		end
 		if on then
 			button.label:SetTextColor(1, 1, 1)
 		else
@@ -1273,8 +1288,18 @@ for i, tier in ipairs(TIERS) do
 	button.mark:SetAllPoints()
 	button.mark:SetColorTexture(TIER_COLORS[tier][1], TIER_COLORS[tier][2], TIER_COLORS[tier][3], 1)
 	button.label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	button.label:SetPoint("CENTER")
 	button.label:SetText(TIER_LABELS[tier])
+	local badgeFile = BadgeFile(TIER_BADGES[tier])
+	if badgeFile then
+		-- The badge and the label together in the middle: the label moves right by half the badge.
+		button.label:SetPoint("CENTER", (TIER_BADGE_SIZE + 2) / 2, 0)
+		button.badge = button:CreateTexture(nil, "OVERLAY")
+		button.badge:SetSize(TIER_BADGE_SIZE, TIER_BADGE_SIZE)
+		button.badge:SetPoint("RIGHT", button.label, "LEFT", -2, 0)
+		button.badge:SetTexture(badgeFile)
+	else
+		button.label:SetPoint("CENTER")
+	end
 	button:SetHighlightTexture("Interface\\Buttons\\UI-Listbox-Highlight2", "ADD")
 	button:HookScript("OnClick", function(self)
 		HolyMolyDB.settings.healRank = self.tier
