@@ -950,11 +950,12 @@ local function ComeCloseMacro(unit)
 	return SLASH[channel] .. " " .. COME_CLOSE_LINE:format(name)
 end
 
--- Spell ranks: Low, Mid or High (a selector above the heal buttons) picks which rank of a ranked heal the clicks
--- cast, to save mana on small heals. High casts the spell by name, which is the top rank you know. Low and Mid take
--- the rank a quarter and half way up the ranks you know: Flash Heal 2 and 4 of 7, Greater Heal 2 and 3 of 5, Heal 1
--- and 2 of 4, Renew and Power Word: Shield 3 and 5 of 10. The ranks are the Classic spell IDs, each checked against
--- the spell's name and whether you know it; a spell with none found casts its top rank on every setting.
+-- Spell ranks: Low, Low+, Mid, Mid+ or High (a selector above the heal buttons) picks which rank of a ranked heal the
+-- clicks cast, to save mana on small heals. High casts the spell by name, which is the top rank you know. Low and Mid
+-- take the rank a quarter and half way up the ranks you know; Low+ and Mid+ sit half way between their neighbours
+-- (rounded up). Of the ranks you know: Flash Heal 2, 3, 4, 6 of 7; Greater Heal 2, 3, 3, 4 of 5; Heal 1, 2, 2, 3 of 4;
+-- Renew and Power Word: Shield 3, 4, 5, 8 of 10. The ranks are the Classic spell IDs, each checked against the
+-- spell's name and whether you know it; a spell with none found casts its top rank on every setting.
 local RANK_IDS = {
 	["Lesser Heal"] = { 2050, 2052, 2053 },
 	["Heal"] = { 2054, 2055, 6063, 6064 },
@@ -963,8 +964,16 @@ local RANK_IDS = {
 	["Renew"] = { 139, 6074, 6075, 6076, 6077, 6078, 10927, 10928, 10929, 25315 },
 	["Power Word: Shield"] = { 17, 592, 600, 3747, 6065, 6066, 10898, 10899, 10900, 10901 },
 }
-local TIERS = { "LOW", "MID", "HIGH" }
-local TIER_LABELS = { LOW = "Low", MID = "Mid", HIGH = "High" }
+local TIERS = { "LOW", "LOWPLUS", "MID", "MIDPLUS", "HIGH" }
+local TIER_LABELS = { LOW = "Low", LOWPLUS = "Low+", MID = "Mid", MIDPLUS = "Mid+", HIGH = "High" }
+-- Each level's colour on the selector, cheap to strong: green, yellow-green, yellow, orange, red.
+local TIER_COLORS = {
+	LOW = { 0.2, 0.75, 0.3 },
+	LOWPLUS = { 0.6, 0.8, 0.2 },
+	MID = { 0.95, 0.8, 0.2 },
+	MIDPLUS = { 0.95, 0.5, 0.15 },
+	HIGH = { 0.9, 0.2, 0.15 },
+}
 
 local function IsKnownID(id)
 	local name = C_Spell.GetSpellName(id)
@@ -1002,7 +1011,9 @@ local function RankedSpell(spell, tier)
 	if #ranks < 2 then
 		return spell
 	end
-	local index = math.ceil(#ranks / (tier == "LOW" and 4 or 2))
+	local low, mid, top = math.ceil(#ranks / 4), math.ceil(#ranks / 2), #ranks
+	local index = (tier == "LOW" and low) or (tier == "LOWPLUS" and math.ceil((low + mid) / 2))
+		or (tier == "MIDPLUS" and math.ceil((mid + top) / 2)) or mid
 	return ("%s(Rank %d)"):format(spell, ranks[index])
 end
 ns.RankedSpell = RankedSpell
@@ -1056,19 +1067,27 @@ local function ApplySpells()
 	rankControl:SetAttribute("tier", tier)
 end
 
--- The selector: three buttons in a row above the heal buttons. A click switches in combat too (secure snippet);
--- the choice is saved after the click and the lit button follows it.
+-- The selector: five buttons in a row above the heal buttons, each in its level's colour. A click switches in combat
+-- too (secure snippet); the choice is saved after the click and the lit button follows it. Like the heal buttons, it
+-- shows only in a party or raid; the game shows and hides it, also in combat.
 local rankBar = CreateFrame("Frame", nil, grid)
 rankBar:SetPoint("BOTTOMLEFT", grid, "TOPLEFT", 0, 2)
 rankBar:SetHeight(HANDLE_HEIGHT + 2)
+RegisterStateDriver(rankBar, "visibility", "[group] show; hide")
 local rankButtons = {}
 
+-- The chosen level: its colour bright and a white label. The others: their colour dimmed, the label in that colour.
 local function PaintRanks()
 	local tier = CurrentTier()
 	for _, button in ipairs(rankButtons) do
 		local on = button.tier == tier
-		button.label:SetTextColor(on and 1 or 0.6, on and 0.82 or 0.6, on and 0.3 or 0.6)
-		button.mark:SetShown(on)
+		local color = TIER_COLORS[button.tier]
+		button.mark:SetAlpha(on and 0.85 or 0.22)
+		if on then
+			button.label:SetTextColor(1, 1, 1)
+		else
+			button.label:SetTextColor(color[1], color[2], color[3])
+		end
 	end
 end
 
@@ -1091,7 +1110,7 @@ end
 local function SizeRankBar()
 	local width = PARTY_COLUMNS * ButtonWidth() + (PARTY_COLUMNS - 1) * GAP
 	rankBar:SetWidth(width)
-	local each = (width - 2 * GAP) / #TIERS
+	local each = (width - (#TIERS - 1) * GAP) / #TIERS
 	for i, button in ipairs(rankButtons) do
 		button:ClearAllPoints()
 		button:SetSize(each, HANDLE_HEIGHT + 2)
@@ -1112,7 +1131,7 @@ for i, tier in ipairs(TIERS) do
 	background:SetColorTexture(0, 0, 0, 0.55)
 	button.mark = button:CreateTexture(nil, "BORDER")
 	button.mark:SetAllPoints()
-	button.mark:SetColorTexture(0.55, 0.42, 0.12, 0.6)
+	button.mark:SetColorTexture(TIER_COLORS[tier][1], TIER_COLORS[tier][2], TIER_COLORS[tier][3], 1)
 	button.label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	button.label:SetPoint("CENTER")
 	button.label:SetText(TIER_LABELS[tier])

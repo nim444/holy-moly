@@ -4,6 +4,7 @@ One section per release, newest first. The release workflow uses the section who
 
 ## Unreleased
 
+- Heal buttons: the spell-rank selector has five levels, Low, Low+, Mid, Mid+ and High, coloured green to red. Low, Mid and High cast the same ranks as before; Low+ and Mid+ sit half way between (Flash Heal 3 and 6, Renew and Power Word: Shield 4 and 8). The selector now hides outside a party or raid, like the heal buttons.
 - Heal buttons: a Low / Mid / High spell-rank selector above the buttons. Low and Mid cast a lower rank of Flash Heal, Lesser Heal, Heal, Greater Heal, Renew and Power Word: Shield (a quarter and half way up the ranks you know) to save mana; High casts the top rank. Switches in combat too; the tooltip lists the exact ranks; the choice is saved.
 - Settings: two previews, "Party of 5" and "Raid of 10" (/holy preview 10). The preview opens left of the settings when there is no room on the right, and prints an error instead of staying empty.
 - Heal buttons in a 10-man (a raid of 10 or fewer): laid out by role. Each tank alone and full width on its own row, then the healers two by two (you always count as one), then the damage dealers two by two. Bigger raids keep one row per group.
