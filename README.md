@@ -22,7 +22,8 @@ loads it on the Forever client and nowhere else, and the code is built around Fo
   left on (Fortitude, Divine Spirit, Shadow Protection, Inner Fire, Fear Ward); a click casts it on the first one
   who needs it, missing before running out.
 - **Heal buttons:** a grid of your party or raid, one button per person with class icon, name, health bar and
-  the health they are missing ("-600", nothing at full health); the width is a setting. Faint while
+  their health on the right in two lines, what they have over what they are missing ("1.2K" over "-600",
+  nothing at full health); the width is a setting. Faint while
   they are fine, a red border under 30% health (Forever hides health from addons, so the game itself applies the
   threshold). Nine clicks, in combat too: left Flash Heal, Shift + left Lesser Heal, middle Renew, Shift + middle
   Power Word: Shield, right Penance (the biggest heal until you learn it), Shift + right the biggest heal you know,
