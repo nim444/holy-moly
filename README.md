@@ -6,7 +6,8 @@ loads it on the Forever client and nowhere else, and the code is built around Fo
 ## What it does
 
 - **The box:** a compact box with your healing, shield absorbs, dispels and group deaths (with how many you raised)
-  since the last reset, from Blizzard's built-in damage meter, and a fight timer in the header. Drag it to move it;
+  since the last reset, from Blizzard's built-in damage meter, and a fight timer in the header. Holy Moly counts the
+  deaths itself: someone dead (not in Feign Death) for 10 seconds, or still dead when the fight ends. Drag it to move it;
   the trash button resets the totals (and Blizzard's meter) after asking.
 - **Hold Alt over the box:** healing per spell with icons, shares and overheal, who you healed and how often, and your
   recent fights with a comparison to the one before.
@@ -48,7 +49,10 @@ loads it on the Forever client and nowhere else, and the code is built around Fo
   style beside the settings; `/holy preview` and `/holy preview 10` show it where the heal buttons sit, for
   screenshots.
   The tank has a blue border and a shield mark: the tank role from the group finder, a raid's main tank, or whoever
-  you mark with `/holy tank` (target them first; again to unmark, `/holy tank clear` to clear all).
+  you mark with `/holy tank` (target them first; again to unmark, `/holy tank clear` to clear all). Healers get a
+  cross and damage dealers a sword, from the group finder role; the mark sits left of the class icon.
+  Under the name of everyone whose bar is mana: their mana percent and mana left ("72% · 3.1K"), orange under the
+  low-mana threshold, also in combat.
   In a party the tank has the first row to themselves, the rest two by two. In a 10-man each tank gets a full row,
   then the healers two by two (you count as one), then the damage dealers two by two; bigger raids show one row per
   group, yours first.

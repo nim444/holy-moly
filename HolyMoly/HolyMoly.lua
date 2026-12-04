@@ -13,7 +13,6 @@ local OVERALL = Enum.DamageMeterSessionType.Overall
 local HEALING = Enum.DamageMeterType.HealingDone
 local ABSORBS = Enum.DamageMeterType.Absorbs
 local DISPELS = Enum.DamageMeterType.Dispels
-local DEATHS = Enum.DamageMeterType.Deaths
 
 local playerGUID
 
@@ -142,28 +141,93 @@ local function ShowTotal(fontString, total)
 	fontString:SetText(text)
 end
 
--- Names of the group members who died this session, or nil while the meter keeps them secret (in combat).
-local function GroupDeaths()
-	local session = C_DamageMeter.GetCombatSessionFromType(OVERALL, DEATHS)
-	if not session then
-		return {}
-	elseif not canaccesstable(session) then
-		return nil
-	end
-	local sources = session.combatSources
-	if not sources then
-		return {}
-	elseif issecretvalue(sources) or not canaccesstable(sources) then
-		return nil
-	end
-	local names = {}
-	for _, source in ipairs(sources) do
-		if issecretvalue(source) or not canaccesstable(source) or issecretvalue(source.name) then
-			return nil
+-- Deaths: Holy Moly counts them itself instead of reading Blizzard's meter, which also lists a hunter's Feign Death as
+-- a death. Once a second it looks at everyone in the group (you too): someone counts as dead once they have been dead,
+-- not in Feign Death, for DEATH_SECONDS in a row, or are still dead when your fight ends. Each death counts once, until
+-- they are alive again. The list (one name per death) and who is down right now are saved, so a /reload neither loses
+-- nor repeats a death. The list clears with the totals (the trash button, /holy reset or a reset of Blizzard's meter);
+-- someone lying dead at that moment is not counted again.
+local DEATH_SECONDS = 10
+local downSince = {} -- unit key -> when they were first seen dead this time (not saved; a /reload starts it again)
+
+local function GroupUnits()
+	local units = {}
+	if IsInRaid() then
+		for i = 1, GetNumGroupMembers() do
+			units[#units + 1] = "raid" .. i
 		end
-		names[#names + 1] = source.name
+	else
+		units[1] = "player"
+		for i = 1, GetNumSubgroupMembers() do
+			units[#units + 1] = "party" .. i
+		end
 	end
-	return names
+	return units
+end
+
+-- Who a unit is, to follow them between looks: the GUID, or the name where the game keeps the GUID secret.
+local function UnitKey(unit)
+	local guid = UnitGUID(unit)
+	if guid and not issecretvalue(guid) then
+		return guid
+	end
+	local name = UnitName(unit)
+	if name and not issecretvalue(name) then
+		return name
+	end
+	return nil
+end
+
+-- Dead and not in Feign Death. When the game keeps the Feign Death answer secret, the 10 seconds still sort it out.
+local function IsReallyDead(unit)
+	local dead = UnitIsDeadOrGhost(unit)
+	if issecretvalue(dead) or not dead then
+		return false
+	end
+	local feign = UnitIsFeignDeath and UnitIsFeignDeath(unit)
+	if feign ~= nil and issecretvalue(feign) then
+		return true
+	end
+	return not feign
+end
+
+local function CheckDeaths(fightOver)
+	local db = HolyMolyDB
+	if not db then
+		return
+	end
+	db.deathLog = db.deathLog or {}
+	db.downNow = db.downNow or {}
+	local now = GetTime()
+	local seen = {}
+	for _, unit in ipairs(GroupUnits()) do
+		local key = UnitExists(unit) and UnitKey(unit)
+		if key then
+			seen[key] = true
+			if IsReallyDead(unit) then
+				downSince[key] = downSince[key] or now
+				if not db.downNow[key] and (fightOver or now - downSince[key] >= DEATH_SECONDS) then
+					db.downNow[key] = true
+					local name = UnitName(unit)
+					db.deathLog[#db.deathLog + 1] = (name and not issecretvalue(name)) and name or "?"
+				end
+			else
+				downSince[key] = nil
+				db.downNow[key] = nil
+			end
+		end
+	end
+	-- Someone who left the group is forgotten here; "down now" keeps them until they are seen alive again.
+	for key in pairs(downSince) do
+		if not seen[key] then
+			downSince[key] = nil
+		end
+	end
+end
+
+-- One name per death this session (see CheckDeaths).
+local function GroupDeaths()
+	return (HolyMolyDB and HolyMolyDB.deathLog) or {}
 end
 
 -- How many group members you raised this session: your successful Resurrection casts, from the cast log.
@@ -198,7 +262,6 @@ local function Refresh()
 		ShowTotal(absorbValue, PlayerTotal(ABSORBS))
 		ShowTotal(dispelValue, PlayerTotal(DISPELS))
 	end)
-	-- In combat the death list is secret; the row then keeps its last number until the fight ends.
 	local deathsOk, deaths = pcall(GroupDeaths)
 	if deathsOk and deaths then
 		lastDeaths = #deaths
@@ -295,6 +358,9 @@ end
 local function ClearHealLog()
 	if HolyMolyDB and HolyMolyDB.healed then
 		wipe(HolyMolyDB.healed)
+	end
+	if HolyMolyDB then
+		HolyMolyDB.deathLog = {}
 	end
 	wipe(pendingCasts)
 	pendingCount = 0
@@ -945,7 +1011,11 @@ box:SetScript("OnEvent", function(_, event)
 			print("Holy Moly: Blizzard's damage meter is not available: " .. tostring(reason))
 		end
 		C_Timer.NewTicker(REFRESH_SECONDS, Refresh)
+		C_Timer.NewTicker(1, function()
+			pcall(CheckDeaths, false)
+		end)
 	elseif event == "PLAYER_REGEN_ENABLED" then
+		pcall(CheckDeaths, true)
 		-- Give the meter a moment to close the fight and lift the secrecy before reading it.
 		C_Timer.After(1, function()
 			pcall(RecordFight)

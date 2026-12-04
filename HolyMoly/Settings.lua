@@ -263,7 +263,7 @@ local function RegisterPanel()
 		function(value) return ("%d"):format(value) end)
 	Checkbox("gridMana", "Mana on the heal buttons", "The same mana bar on the heal buttons' top row, above the tank (shows in a group).")
 	Checkbox("lowMana", "Low-mana warning", "The mana bar glows red below the threshold, also in combat.")
-	Slider("lowManaPercent", "Low-mana threshold", "The mana percent where the warning starts.", 10, 50, 5, Percent)
+	Slider("lowManaPercent", "Low-mana threshold", "The mana percent where the warning starts. The heal buttons' mana lines turn orange under it too.", 10, 50, 5, Percent)
 	Checkbox("lowManaTell", "Ask the group to wait", "When a fight ends with your mana under the threshold, a random line in party, raid or instance chat asks them to wait for you before the next pull, with your mana percent. At most every 20 seconds.")
 	Checkbox("lowManaOom", "Also /oom", "Does the /oom emote along with the line, so your character says it is out of mana too.")
 
@@ -282,6 +282,8 @@ frame:SetScript("OnEvent", function(self, _, loaded)
 	HolyMolyDB.healed = HolyMolyDB.healed or {}
 	HolyMolyDB.history = HolyMolyDB.history or {}
 	HolyMolyDB.tanks = HolyMolyDB.tanks or {}
+	HolyMolyDB.deathLog = HolyMolyDB.deathLog or {}
+	HolyMolyDB.downNow = HolyMolyDB.downNow or {}
 	MigrateClickDefaults()
 	MigrateBoxV2()
 	local ok, err = pcall(RegisterPanel)

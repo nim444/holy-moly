@@ -81,7 +81,7 @@ local PARTY_COLUMNS = 2 -- a party: the tank alone on the first row, everyone el
 local RAID_COLUMNS = 5
 local FADED_ALPHA = 0.4
 local HANDLE_HEIGHT = 14
-local TANK_ICON_SIZE = 12
+local ROLE_ICON_SIZE = 12
 local CLASS_ICON_SIZE = BUTTON_HEIGHT - 8
 -- The class icons' fallback when the client has no "classicon-<class>" atlas: the round icons, cut by CLASS_ICON_TCOORDS.
 local CLASS_ICON_CIRCLES = "Interface\\TargetingFrame\\UI-Classes-Circles"
@@ -196,6 +196,27 @@ local lowCurve = C_CurveUtil.CreateCurve()
 lowCurve:SetType(Enum.LuaCurveType.Step)
 local fadeCurve = C_CurveUtil.CreateCurve()
 fadeCurve:SetType(Enum.LuaCurveType.Step)
+
+-- The mana line under a name ("72% · 3.1K"), for people whose bar is mana. Mana can be secret in combat, so the color
+-- never comes from a comparison: a white and an orange copy of the text get their alpha from these step curves, set to
+-- the low-mana threshold ("Low mana" in the settings, 20% by default).
+local POWER_MANA = Enum.PowerType.Mana
+local memberManaOkCurve = C_CurveUtil.CreateCurve() -- 1 from the threshold up, 0 under it
+memberManaOkCurve:SetType(Enum.LuaCurveType.Step)
+local memberManaLowCurve = C_CurveUtil.CreateCurve() -- the opposite: 1 under the threshold
+memberManaLowCurve:SetType(Enum.LuaCurveType.Step)
+local memberManaPercentCurve = C_CurveUtil.CreateCurve() -- 0 to 100, for the percent
+memberManaPercentCurve:SetType(Enum.LuaCurveType.Linear)
+memberManaPercentCurve:AddPoint(0, 0)
+memberManaPercentCurve:AddPoint(1, 100)
+ns.OnSettingChanged("lowManaPercent", function(percent)
+	memberManaOkCurve:ClearPoints()
+	memberManaOkCurve:AddPoint(0, 0)
+	memberManaOkCurve:AddPoint(percent / 100, 1)
+	memberManaLowCurve:ClearPoints()
+	memberManaLowCurve:AddPoint(0, 1)
+	memberManaLowCurve:AddPoint(percent / 100, 0)
+end)
 
 local buttons = {}
 
@@ -358,9 +379,106 @@ local function UpdatePrayerOfMending(button)
 	pom:SetAlpha(1)
 end
 
+-- The role icon left of the class icon: the tank shield for a tank (see IsTank), a healer's cross or a damage dealer's
+-- sword from the game's role. You count as a healer when the game gives you no role. No role, or one the game keeps
+-- secret: no icon. A texture's look and alpha may change in combat.
+local ROLE_ICONS = {
+	TANK = { "roleicon-tiny-tank", "Interface\\Icons\\Ability_Defend" },
+	HEALER = { "roleicon-tiny-healer", "Interface\\Icons\\Spell_Holy_FlashHeal" },
+	DAMAGER = { "roleicon-tiny-dps", "Interface\\Icons\\INV_Sword_04" },
+}
+
+local function SetRoleIcon(button, role)
+	if role == button.roleShown then
+		return
+	end
+	button.roleShown = role
+	local icon, look = button.role, role and ROLE_ICONS[role]
+	if not look then
+		icon:SetAlpha(0)
+		return
+	end
+	if not (pcall(icon.SetAtlas, icon, look[1]) and icon:GetAtlas() == look[1]) then
+		icon:SetTexture(look[2])
+	end
+	icon:SetAlpha(1)
+end
+
+local function RoleOf(button)
+	if button.isTank then
+		return "TANK"
+	end
+	if UnitGroupRolesAssigned then
+		local role = UnitGroupRolesAssigned(button.unit)
+		if not issecretvalue(role) and (role == "HEALER" or role == "DAMAGER") then
+			return role
+		end
+	end
+	local ok, isMe = pcall(UnitIsUnit, button.unit, "player")
+	if ok and not issecretvalue(isMe) and isMe then
+		return "HEALER"
+	end
+	return nil
+end
+
+-- With a mana line the name moves up a little and the line sits under it; without one the name stays in the middle.
+-- Font strings may move in combat (a druid changing form).
+local NAME_LIFT, MANA_DROP = 4, -6
+local function PlaceName(button, withMana)
+	if button.nameWithMana == withMana then
+		return
+	end
+	button.nameWithMana = withMana
+	local name = button.name
+	name:ClearAllPoints()
+	name:SetPoint("LEFT", button.class, "RIGHT", 3, withMana and NAME_LIFT or 0)
+	name:SetPoint("RIGHT", button.hp, "LEFT", -3, withMana and NAME_LIFT or 0)
+end
+
+-- The same text in both copies; which one shows is up to the curves.
+local function SetManaText(button, text)
+	button.mana:SetText(text)
+	button.manaLow:SetText(text)
+end
+
+local function UpdateMana(button)
+	local unit = button.unit
+	local powerType = UnitPowerType(unit)
+	local hasMana = (not issecretvalue(powerType) and powerType == POWER_MANA and UnitIsConnected(unit)
+		and not UnitIsDeadOrGhost(unit)) and true or false
+	PlaceName(button, hasMana)
+	if not hasMana then
+		button.mana:SetAlpha(0)
+		button.manaLow:SetAlpha(0)
+		return
+	end
+	local mana, maxMana = UnitPower(unit, POWER_MANA), UnitPowerMax(unit, POWER_MANA)
+	if not issecretvalue(mana) and not issecretvalue(maxMana) then
+		SetManaText(button, maxMana > 0 and ("%d%% · %s"):format(math.floor(mana / maxMana * 100 + 0.5),
+			AbbreviateLargeNumbers(mana)) or "")
+	else
+		-- Secret values may be formatted and joined; if this client refuses, the line keeps its last text.
+		local ok, text = pcall(function()
+			return ("%d%% · %s"):format(UnitPowerPercent(unit, POWER_MANA, false, memberManaPercentCurve),
+				AbbreviateLargeNumbers(UnitPower(unit, POWER_MANA)))
+		end)
+		if ok then
+			SetManaText(button, text)
+		end
+	end
+	button.mana:SetAlpha(UnitPowerPercent(unit, POWER_MANA, false, memberManaOkCurve))
+	button.manaLow:SetAlpha(UnitPowerPercent(unit, POWER_MANA, false, memberManaLowCurve))
+end
+
 local function UpdateButton(button)
 	local unit = button.unit
 	UpdateTank(button)
+	local okRole, role = pcall(RoleOf, button)
+	SetRoleIcon(button, okRole and role or nil)
+	if not pcall(UpdateMana, button) then
+		button.mana:SetAlpha(0)
+		button.manaLow:SetAlpha(0)
+	end
 	if not pcall(UpdateRange, button) then
 		button.far:SetAlpha(0)
 	end
@@ -615,18 +733,48 @@ local function BuildLook(button)
 	hp:SetWordWrap(false)
 	button.hp = hp
 
-	-- The class icon at the left, on the text frame so it stays clear while the bar is faint; the name follows it.
+	-- The role icon at the left (SetRoleIcon), then the class icon, both on the text frame so they stay clear while the
+	-- bar is faint; the name follows them.
+	local role = text:CreateTexture(nil, "OVERLAY")
+	role:SetSize(ROLE_ICON_SIZE, ROLE_ICON_SIZE)
+	role:SetPoint("LEFT", 3, 0)
+	role:SetAlpha(0)
+	button.role = role
 	local class = text:CreateTexture(nil, "OVERLAY")
 	class:SetSize(CLASS_ICON_SIZE, CLASS_ICON_SIZE)
-	class:SetPoint("LEFT", 3, 0)
+	class:SetPoint("LEFT", role, "RIGHT", 2, 0)
 	class:SetAlpha(0)
 	button.class = class
 
+	-- The name a size smaller than the health text, so the mana line fits under it.
+	local fontFile, fontSize, fontFlags = name:GetFont()
+	if fontFile then
+		name:SetFont(fontFile, fontSize - 1, fontFlags)
+	end
 	name:SetPoint("LEFT", class, "RIGHT", 3, 0)
 	name:SetPoint("RIGHT", hp, "LEFT", -3, 0)
 	name:SetJustifyH("LEFT")
 	name:SetWordWrap(false)
 	button.name = name
+	button.nameWithMana = false
+
+	-- The mana line under the name: a light blue copy and an orange one (low mana), shown through their alpha.
+	for _, key in ipairs({ "mana", "manaLow" }) do
+		local line = text:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		if fontFile then
+			line:SetFont(fontFile, fontSize - 2, fontFlags)
+		end
+		line:SetShadowColor(0, 0, 0, 1)
+		line:SetShadowOffset(1, -1)
+		line:SetPoint("LEFT", class, "RIGHT", 3, MANA_DROP)
+		line:SetPoint("RIGHT", hp, "LEFT", -3, MANA_DROP)
+		line:SetJustifyH("LEFT")
+		line:SetWordWrap(false)
+		line:SetAlpha(0)
+		button[key] = line
+	end
+	button.mana:SetTextColor(0.6, 0.8, 1)
+	button.manaLow:SetTextColor(1, 0.55, 0.05)
 
 	local low = CreateFrame("Frame", nil, content, "BackdropTemplate")
 	low:SetAllPoints()
@@ -636,21 +784,15 @@ local function BuildLook(button)
 	low:SetAlpha(0)
 	button.low = low
 
-	-- The tank mark sits on the button itself, not on the content, so it stays clear while the content is faint.
-	-- It shows and hides through its alpha, which is allowed in combat. The blue border is just outside the
-	-- button, so the red low-health border inside it still shows.
+	-- The tank's blue border sits on the button itself, not on the content, so it stays clear while the content is
+	-- faint. It shows and hides through its alpha, which is allowed in combat. It is just outside the button, so the
+	-- red low-health border inside it still shows. The tank's shield is the role icon at the left (SetRoleIcon).
 	local tank = CreateFrame("Frame", nil, button, "BackdropTemplate")
 	tank:SetPoint("TOPLEFT", -2, 2)
 	tank:SetPoint("BOTTOMRIGHT", 2, -2)
 	tank:SetFrameLevel(low:GetFrameLevel() + 1)
 	tank:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 2 })
 	tank:SetBackdropBorderColor(0.25, 0.6, 1)
-	local shield = tank:CreateTexture(nil, "OVERLAY")
-	shield:SetSize(TANK_ICON_SIZE, TANK_ICON_SIZE)
-	shield:SetPoint("RIGHT", -2, 0)
-	if not (pcall(shield.SetAtlas, shield, "roleicon-tiny-tank") and shield:GetAtlas()) then
-		shield:SetTexture("Interface\\Icons\\Ability_Defend")
-	end
 	tank:SetAlpha(0)
 	button.tank = tank
 	button.isTank = false
@@ -1465,12 +1607,13 @@ end
 -- style and for screenshots. Made of plain frames with made-up people and plain numbers, so it never touches the real
 -- group. The settings' Preview button shows it beside the settings until they close; /holy preview shows it where the
 -- heal buttons sit until /holy preview again. Its icon drags it (not saved).
+-- mana: the share of a made-up 4,000 mana, for the mana line (mana users only).
 local SAMPLE = {
 	{ name = "Ironhide", class = "WARRIOR", health = 0.58, max = 5200, tank = true, soul = 9, renew = 12 },
-	{ name = "Lumina", class = "PRIEST", health = 1, max = 3100, far = true },
+	{ name = "Lumina", class = "PRIEST", health = 1, max = 3100, healer = true, mana = 0.64, far = true },
 	{ name = "Quickstep", class = "ROGUE", health = 0.22, max = 2800, renew = 6,
 		debuffs = { { "Magic", "Interface\\Icons\\Spell_Frost_FrostNova" } } },
-	{ name = "Emberly", class = "MAGE", health = 0.81, max = 2600,
+	{ name = "Emberly", class = "MAGE", health = 0.81, max = 2600, mana = 0.12,
 		debuffs = { { "Disease", "Interface\\Icons\\Spell_Shadow_CallofBone" },
 			{ "Magic", "Interface\\Icons\\Spell_Shadow_ShadowWordPain" } } },
 	{ name = "Thornwood", class = "DRUID", health = 0, max = 3300 },
@@ -1479,15 +1622,15 @@ local SAMPLE = {
 local SAMPLE_10 = {
 	{ name = "Ironhide", class = "WARRIOR", health = 0.58, max = 5200, tank = true, soul = 9, renew = 12 },
 	{ name = "Grumbar", class = "WARRIOR", health = 0.92, max = 4900, tank = true },
-	{ name = "Lumina", class = "PRIEST", health = 1, max = 3100, healer = true },
-	{ name = "Mossbeard", class = "DRUID", health = 0.74, max = 3300, healer = true, far = true },
+	{ name = "Lumina", class = "PRIEST", health = 1, max = 3100, healer = true, mana = 0.64 },
+	{ name = "Mossbeard", class = "DRUID", health = 0.74, max = 3300, healer = true, mana = 0.81, far = true },
 	{ name = "Quickstep", class = "ROGUE", health = 0.22, max = 2800, renew = 6,
 		debuffs = { { "Magic", "Interface\\Icons\\Spell_Frost_FrostNova" } } },
-	{ name = "Emberly", class = "MAGE", health = 0.81, max = 2600,
+	{ name = "Emberly", class = "MAGE", health = 0.81, max = 2600, mana = 0.12,
 		debuffs = { { "Disease", "Interface\\Icons\\Spell_Shadow_CallofBone" } } },
-	{ name = "Vexis", class = "WARLOCK", health = 0.65, max = 2900 },
-	{ name = "Swiftshot", class = "HUNTER", health = 1, max = 3000 },
-	{ name = "Frostia", class = "MAGE", health = 0.47, max = 2500 },
+	{ name = "Vexis", class = "WARLOCK", health = 0.65, max = 2900, mana = 0.55 },
+	{ name = "Swiftshot", class = "HUNTER", health = 1, max = 3000, mana = 0.9 },
+	{ name = "Frostia", class = "MAGE", health = 0.47, max = 2500, mana = 0.33 },
 	{ name = "Thornwood", class = "ROGUE", health = 0, max = 2700 },
 }
 local previewSize = 5
@@ -1596,6 +1739,19 @@ local function FillPreviewButton(button, sample)
 	end
 	button.low:SetAlpha(low and 1 or 0)
 	button.tank:SetAlpha(sample.tank and 1 or 0)
+	SetRoleIcon(button, (sample.tank and "TANK") or (sample.healer and "HEALER") or "DAMAGER")
+	local hasMana = sample.mana ~= nil and sample.health > 0
+	PlaceName(button, hasMana)
+	if hasMana then
+		SetManaText(button, ("%d%% · %s"):format(math.floor(sample.mana * 100 + 0.5),
+			AbbreviateLargeNumbers(math.floor(4000 * sample.mana + 0.5))))
+		local lowMana = sample.mana * 100 < ns.Get("lowManaPercent")
+		button.mana:SetAlpha(lowMana and 0 or 1)
+		button.manaLow:SetAlpha(lowMana and 1 or 0)
+	else
+		button.mana:SetAlpha(0)
+		button.manaLow:SetAlpha(0)
+	end
 	button.far:SetAlpha((sample.far and ns.Get("healGridRange")) and FAR_ALPHA or 0)
 	for _, timer in ipairs({ { button.soul, sample.soul }, { button.renew, sample.renew } }) do
 		local icon, left = timer[1], timer[2]
@@ -1836,6 +1992,10 @@ frame:RegisterEvent("UNIT_MAXHEALTH")
 frame:RegisterEvent("UNIT_CONNECTION")
 frame:RegisterEvent("UNIT_NAME_UPDATE")
 frame:RegisterEvent("UNIT_AURA")
+-- The mana line: power changes (gathered like health), a new maximum, a druid changing form.
+frame:RegisterEvent("UNIT_POWER_UPDATE")
+frame:RegisterEvent("UNIT_MAXPOWER")
+frame:RegisterEvent("UNIT_DISPLAYPOWER")
 pcall(frame.RegisterEvent, frame, "UNIT_IN_RANGE_UPDATE")
 -- Role changes; an event this client doesn't have would raise an error, so it is tried.
 pcall(frame.RegisterEvent, frame, "PLAYER_ROLES_ASSIGNED")
