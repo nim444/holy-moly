@@ -424,6 +424,7 @@ end
 -- With a mana line the name moves up a little and the line sits under it; without one the name stays in the middle.
 -- Font strings may move in combat (a druid changing form).
 local NAME_LIFT, MANA_DROP = 4, -6
+local NAME_SCALE, MANA_SCALE = 0.9, 0.8 -- of the small game font (10 to about 9 and 8)
 local function PlaceName(button, withMana)
 	if button.nameWithMana == withMana then
 		return
@@ -746,11 +747,10 @@ local function BuildLook(button)
 	class:SetAlpha(0)
 	button.class = class
 
-	-- The name a size smaller than the health text, so the mana line fits under it.
-	local fontFile, fontSize, fontFlags = name:GetFont()
-	if fontFile then
-		name:SetFont(fontFile, fontSize - 1, fontFlags)
-	end
+	-- The name a size smaller than the health text, so the mana line fits under it. Scaled, not given a font file:
+	-- the game's font keeps its other alphabets (a Cyrillic name showed as boxes with a single font file). A client
+	-- without SetTextScale keeps the normal size.
+	pcall(name.SetTextScale, name, NAME_SCALE)
 	name:SetPoint("LEFT", class, "RIGHT", 3, 0)
 	name:SetPoint("RIGHT", hp, "LEFT", -3, 0)
 	name:SetJustifyH("LEFT")
@@ -761,9 +761,7 @@ local function BuildLook(button)
 	-- The mana line under the name: a light blue copy and an orange one (low mana), shown through their alpha.
 	for _, key in ipairs({ "mana", "manaLow" }) do
 		local line = text:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		if fontFile then
-			line:SetFont(fontFile, fontSize - 2, fontFlags)
-		end
+		pcall(line.SetTextScale, line, MANA_SCALE)
 		line:SetShadowColor(0, 0, 0, 1)
 		line:SetShadowOffset(1, -1)
 		line:SetPoint("LEFT", class, "RIGHT", 3, MANA_DROP)
