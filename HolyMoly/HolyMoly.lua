@@ -598,32 +598,63 @@ local resetButton = IconButton("Interface\\AddOns\\HolyMoly\\Media\\Trash.tga", 
 resetButton:SetPoint("TOPRIGHT", -10, -8)
 
 -- The line buttons (box v2): Report (Healing, Shields or Dispels), Supplies, Thanks (during or at the end of the run)
--- and Low mana. Lines are short, in a healer's voice, and never claim what didn't happen (no death counts: the game
--- keeps deaths secret too often). Placeholders: {heal} the healing total, {shield} the damage your shields absorbed,
--- {dispels} the debuffs you removed, {pct} your mana percent. Raid markers lead each report so it stands out in chat:
--- {triangle} green for healing, {star} yellow for shields, {diamond} purple for dispels, {circle} orange for supplies.
--- A line is only picked when everything it names is known right now. Each click sends one line at random, never the
--- same twice in a row.
+-- and Low mana. Lines are short, in a healer's voice, some of them silly, and never claim what didn't happen (no death
+-- counts: the game keeps deaths secret too often) or threaten anyone. Placeholders: {heal} the healing total,
+-- {shield} the damage your shields absorbed, {dispels} the debuffs you removed, {pct} your mana percent. Raid markers
+-- lead each report so it stands out in chat: {triangle} green for healing, {star} yellow for shields, {diamond} purple
+-- for dispels, {circle} orange for supplies, {skull} for low mana (with LOW MANA in capitals). A priest removes magic
+-- and diseases, so no line mentions curses or poisons. A line is only picked when everything it names is known right
+-- now. Each click sends one line at random, never the same twice in a row.
 local SOCIAL_LINES = {
 	heal = {
 		"{triangle} {heal} healing done this run. Keep it up.",
 		"{triangle} Holy Light report: {heal} healed. You're welcome.",
 		"{triangle} {heal} HP put back where it belongs.",
+		"{triangle} The Light delivered {heal} healing today.",
+		"{triangle} {heal} healed and I didn't even spill my drink.",
+		"{triangle} Today's miracle count: {heal} healing.",
+		"{triangle} {heal} healed. Complaints go to the tank.",
+		"{triangle} Health restored: {heal}. Dignity not included.",
+		"{triangle} {heal} healing poured in. Not a drop wasted. Mostly.",
+		"{triangle} {heal} healed. Next time, try dodging.",
+		"{triangle} {heal} healing so far. Same time next pull?",
+		"{triangle} Healer shift report: {heal} healed, coffee still warm.",
 	},
 	shield = {
 		"{star} Shields soaked {shield} damage before it touched you.",
 		"{star} {shield} damage never happened. Power Word: Shield says hi.",
 		"{star} Bubble count: {shield} absorbed.",
+		"{star} {shield} damage absorbed. The bubble provides.",
+		"{star} Shield report: {shield} damage stopped at the door.",
+		"{star} {shield} absorbed. Consider it free armor.",
+		"{star} Bubble wrap applied: {shield} damage absorbed.",
+		"{star} {shield} damage bounced off a priest's good mood.",
+		"{star} Shields up: {shield} absorbed so far.",
+		"{star} {shield} damage the tank never even noticed.",
 	},
 	dispel = {
 		"{diamond} {dispels} debuffs cleansed. Stay clean.",
-		"{diamond} {dispels} curses, poisons and plagues sent back where they came from.",
+		"{diamond} {dispels} spells and diseases sent back where they came from.",
 		"{diamond} Dispel tally: {dispels}. Nothing sticks.",
+		"{diamond} {dispels} debuffs removed. Germs not welcome here.",
+		"{diamond} Cleanup crew: {dispels} dispels and counting.",
+		"{diamond} {dispels} nasty effects gone. You're welcome, itchy people.",
+		"{diamond} {dispels} dispels. Turns out the Light is also good soap.",
+		"{diamond} Debuff removal service: {dispels} jobs done.",
+		"{diamond} {dispels} magic effects and diseases evicted.",
+		"{diamond} {dispels} dispels this run. Wash your hands, everyone.",
 	},
 	supplies = {
 		"{circle} Healer request: spare mana potions or water? Keeps you alive longer.",
 		"{circle} Mana is the healing budget. Spare potions welcome.",
 		"{circle} Fuel stop: any mana potions or Major Healing Potions to share?",
+		"{circle} Will heal for mana potions. Water also accepted.",
+		"{circle} Mage friends: a stack of water keeps the heals coming.",
+		"{circle} Spare mana potions? The healer runs on them.",
+		"{circle} Accepting donations: water, mana potions, kind words.",
+		"{circle} A mana potion now saves a corpse run later.",
+		"{circle} Healer's shopping list: mana potions, water, Major Healing Potions.",
+		"{circle} Any Major Mana Potions spare? Your health bar says thanks.",
 	},
 	thanksMid = {
 		"Nice pull, keep it up.",
@@ -631,6 +662,11 @@ local SOCIAL_LINES = {
 		"Good pace, team.",
 		"Well handled. On to the next.",
 		"Smooth so far, nice work.",
+		"Great pull. The healer approves.",
+		"That went well. Keep it rolling.",
+		"Nice teamwork, everyone.",
+		"Textbook pull. Nice.",
+		"Easy mode. Well played.",
 	},
 	thanksEnd = {
 		"Thanks for the run, all. Good luck with the loot.",
@@ -638,17 +674,27 @@ local SOCIAL_LINES = {
 		"GG, thanks for the smooth run.",
 		"Thanks all, that was a pleasure to heal.",
 		"Good run. Safe travels, everyone.",
+		"GG all. May your loot be purple.",
+		"Thanks everyone. See you in the next one.",
+		"Fun run, thanks all. The Light be with you.",
+		"That's a wrap. Thanks for the great group.",
+		"Thanks for the run. Healing you lot was fun.",
 	},
 	mana = {
-		"Low mana: {pct}. Give me 20 seconds before the next pull.",
-		"Low mana: {pct}. Drinking now, back in a moment.",
-		"Low mana: {pct}. Please hold the pull.",
-		"Low mana. Drinking, please hold the pull.",
-		"Low mana. Give me a moment before the next pull.",
+		"{skull} LOW MANA: {pct}. Drinking now, back in a moment.",
+		"{skull} LOW MANA: {pct}. Give me 20 seconds before the next pull.",
+		"{skull} LOW MANA: {pct}. Please hold the pull.",
+		"{skull} LOW MANA: {pct}. Refilling the holy tank.",
+		"{skull} LOW MANA: {pct}. The healer needs a juice box.",
+		"{skull} LOW MANA. Drinking, please hold the pull.",
+		"{skull} LOW MANA. Give me a moment before the next pull.",
+		"{skull} LOW MANA. Even the Light needs a coffee break.",
+		"{skull} LOW MANA. Quick drink, then we go.",
+		"{skull} LOW MANA. Refill in progress, back shortly.",
 	},
 }
 -- The raid markers' chat codes.
-local MARKERS = { star = "{rt1}", circle = "{rt2}", diamond = "{rt3}", triangle = "{rt4}" }
+local MARKERS = { star = "{rt1}", circle = "{rt2}", diamond = "{rt3}", triangle = "{rt4}", skull = "{rt8}" }
 ns.SOCIAL_LINES = SOCIAL_LINES
 
 -- 33143 -> "33.1k", 2000000 -> "2M"

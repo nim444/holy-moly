@@ -110,13 +110,16 @@ end
 
 -- Low mana after a fight: when a fight ends with your mana under the low-mana threshold and you're in a group, one
 -- of these goes to the group chat (party, raid or instance) so they wait for you before the next pull; %d is your
--- mana percent. Out of combat the mana is readable, so the number is real. At most once every TELL_GAP seconds.
+-- mana percent, after the skull marker ({rt8}). Out of combat the mana is readable, so the number is real. At most
+-- once every TELL_GAP seconds.
 local WAIT_LINES = {
-	"Low mana: %d%%. Give me 20 seconds before the next pull.",
-	"Low mana: %d%%. Drinking now, back in a moment.",
-	"Low mana: %d%%. Please hold the pull.",
-	"Low mana: %d%%. One drink, then we go.",
-	"Low mana: %d%%. Wait for me before the next pull, please.",
+	"{rt8} LOW MANA: %d%%. Give me 20 seconds before the next pull.",
+	"{rt8} LOW MANA: %d%%. Drinking now, back in a moment.",
+	"{rt8} LOW MANA: %d%%. Please hold the pull.",
+	"{rt8} LOW MANA: %d%%. One drink, then we go.",
+	"{rt8} LOW MANA: %d%%. Wait for me before the next pull, please.",
+	"{rt8} LOW MANA: %d%%. Refilling the holy tank.",
+	"{rt8} LOW MANA: %d%%. Quick drink break.",
 }
 local TELL_GAP = 20
 local lastTold = 0

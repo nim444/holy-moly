@@ -15,9 +15,10 @@ loads it on the Forever client and nowhere else, and the code is built around Fo
   group, party chat outside a raid), then four buttons send one short random line, never the same twice in a row.
   **Report** is a menu: Healing (green triangle), Shields (yellow star) or Dispels (purple diamond), each with your
   real total; it waits for the end of the fight. **Supplies** asks for mana potions (orange circle), **Thanks** is a
-  menu for during or at the end of the run, and **Low mana** asks the group to wait, with your mana percent.
+  menu for during or at the end of the run, and **Low mana** asks the group to wait, with a skull, LOW MANA and your
+  mana percent. About ten lines per button, some of them silly.
 - **Low mana after a fight:** when a fight ends with your mana under the low-mana threshold, a line in group chat
-  asks them to wait before the next pull, with the /oom emote (both settings).
+  (skull, LOW MANA, your percent) asks them to wait before the next pull, with the /oom emote (both settings).
 - **Buff check:** out of combat, buttons for Priest buffs someone in the group is missing or has under 5 minutes
   left on (Fortitude, Divine Spirit, Shadow Protection, Inner Fire, Fear Ward); a click casts it on the first one
   who needs it, missing before running out.
