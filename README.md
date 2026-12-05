@@ -68,6 +68,13 @@ Holy Moly loads only on the Forever client.
 Every click can be changed in the settings. Hold Alt over a button for a tooltip with who it is and what each click
 does.
 
+### PvE and PvP clicks
+
+A second set of clicks, with its own spell-rank level, for PvP. Set both once and pick when the PvP set is on: always,
+in battlegrounds and arenas, or with your Primary or Secondary talents, so switching your spec switches the clicks.
+Chat says which set is on when it changes, and the Alt tooltip shows "PvP clicks" while it is. The PvP set starts as
+a copy of your clicks.
+
 ### Spell ranks
 
 | Spell | Low | Low+ | Mid | Mid+ | High |
@@ -98,7 +105,7 @@ Drag the heal buttons by the small Holy Moly icon at their top left; drag the bo
 | `/holy heals` | Turns the heal buttons on or off (also Shift-click the minimap button) |
 | `/holy preview`, `/holy preview 10` | Shows a sample party of 5 or raid of 10 where the heal buttons sit |
 | `/holy tank`, `/holy tank clear` | Marks your target as a tank (again to unmark), or clears every mark |
-| `/holy check` | Prints what each click is set to and, for a minute, the spell and rank it really casts |
+| `/holy check` | Prints which click set is on, what each click is set to and, for a minute, the spell and rank it really casts |
 | `/holy reset`, `/holy show`, `/holy hide` | Resets the totals, shows or hides the box |
 
 The minimap button shows or hides the box on a click, toggles the heal buttons on Shift-click and opens the
@@ -112,6 +119,8 @@ Options > AddOns > Holy Moly:
 - **Reports:** where the line buttons send.
 - **Heal buttons:** bar style (Classic, Gilded, Gilded with class colors), size, width, the low-health threshold,
   what each click casts, the debuff display and the gray out-of-range buttons, with a party and a raid preview.
+- **PvP clicks:** when the PvP set is on (never, always, in battlegrounds and arenas, or with the Primary or
+  Secondary talents) and what each of its clicks casts.
 - **Buffs:** the buff check on or off; its description lists when each buff is due.
 - **Mana:** the mana bar and its width, the low-mana warning and threshold, asking the group to wait after a fight,
   and the /oom emote with it.

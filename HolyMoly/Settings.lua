@@ -38,7 +38,21 @@ local DEFAULTS = {
 	manaBar = true, -- your mana as its own bar, dragged anywhere (HealGrid.lua)
 	manaBarWidth = 220,
 	history = true,
+	pvpClicks = "NEVER", -- when the PvP click set is on: "NEVER", "ALWAYS", "BATTLEGROUND", "PRIMARY" or "SECONDARY"
 }
+
+-- The settings a second, PvP set has: the clicks and the spell-rank level. Each gets a "pvp" twin ("healLeft" ->
+-- "pvpHealLeft") with the same default; ns.ClickKey picks the twin while the PvP clicks are on.
+local CLICK_KEYS = {
+	"healRank", "healLeft", "healShiftLeft", "healMiddle", "healShiftMiddle", "healRight", "healShiftRight",
+	"healCtrlLeft", "healCtrlRight", "healAltLeft",
+}
+local function PvpKey(key)
+	return "pvp" .. key:sub(1, 1):upper() .. key:sub(2)
+end
+for _, key in ipairs(CLICK_KEYS) do
+	DEFAULTS[PvpKey(key)] = DEFAULTS[key]
+end
 
 -- Spells the heal buttons' clicks can cast, offered in the dropdowns when the player knows them.
 local CLICK_SPELLS = {
@@ -83,6 +97,20 @@ local function MigrateBoxV2()
 	HolyMolyDB.boxV2 = true
 end
 
+-- The PvP set (5 Dec 2026) starts as a copy of the clicks and rank level someone already has, once.
+local function MigratePvpClicks()
+	if HolyMolyDB.pvpCopied then
+		return
+	end
+	local settings = HolyMolyDB.settings
+	for _, key in ipairs(CLICK_KEYS) do
+		if settings[PvpKey(key)] == nil then
+			settings[PvpKey(key)] = settings[key]
+		end
+	end
+	HolyMolyDB.pvpCopied = true
+end
+
 function ns.Get(key)
 	local settings = HolyMolyDB and HolyMolyDB.settings
 	if settings and settings[key] ~= nil then
@@ -105,6 +133,47 @@ local function Notify(key, value)
 			print(("Holy Moly: applying the %s setting failed: %s"):format(key, tostring(err)))
 		end
 	end
+end
+
+-- The active talent group: 1 for the Primary talents, 2 for the Secondary (dual spec).
+local function TalentGroup()
+	for _, get in ipairs({ GetActiveTalentGroup or false,
+		C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup or false }) do
+		if get then
+			local ok, group = pcall(get, false, false)
+			if ok and type(group) == "number" then
+				return group
+			end
+		end
+	end
+	return 1
+end
+
+-- Whether the heal buttons use the PvP click set right now, from the "Use PvP clicks" setting.
+function ns.PvpClicksOn()
+	local when = ns.Get("pvpClicks")
+	if when == "ALWAYS" then
+		return true
+	elseif when == "BATTLEGROUND" then
+		local _, kind = IsInInstance()
+		return kind == "pvp" or kind == "arena"
+	elseif when == "PRIMARY" or when == "SECONDARY" then
+		return TalentGroup() == (when == "PRIMARY" and 1 or 2)
+	end
+	return false
+end
+
+-- A click or rank setting of the set in use: "healLeft", or "pvpHealLeft" when pvp is true.
+function ns.ClickKey(key, pvp)
+	return pvp and PvpKey(key) or key
+end
+
+-- When the PvP clicks are on, for chat and /holy check.
+function ns.PvpClicksWhen()
+	local when = ns.Get("pvpClicks")
+	return (when == "ALWAYS" and "always") or (when == "BATTLEGROUND" and "in battlegrounds and arenas")
+		or (when == "PRIMARY" and "with the Primary talents") or (when == "SECONDARY" and "with the Secondary talents")
+		or "never"
 end
 
 local category, layout
@@ -254,6 +323,25 @@ local function RegisterPanel()
 	Checkbox("healGridRange", "Gray when out of range", "A heal button turns gray while that person is beyond about 40 yards, the range of your heals. Works in combat.")
 	Checkbox("healGridDebuffs", "Debuffs you can dispel", "A glow in the debuff's color around a heal button (Magic blue, Disease brown, Curse purple, Poison green) and up to three icons of debuffs you can remove, with their time left. Works in combat. A change made in combat waits for the fight to end.")
 
+	Header("PvP clicks")
+	Dropdown("pvpClicks", "Use PvP clicks", "A second set of clicks and spell-rank level for PvP: set both sets once and Holy Moly switches between them. Never: always the clicks above. Always: always the PvP clicks below. In battlegrounds and arenas: the PvP clicks there, the clicks above everywhere else. With the Primary or Secondary talents: the PvP clicks while that talent spec is active, so switching your spec switches the clicks. Chat says which set is on when it changes; a change in combat waits for the fight to end.", {
+		{ "NEVER", "Never" },
+		{ "ALWAYS", "Always" },
+		{ "BATTLEGROUND", "In battlegrounds and arenas" },
+		{ "PRIMARY", "With the Primary talents" },
+		{ "SECONDARY", "With the Secondary talents" },
+	})
+	for _, click in ipairs({
+		{ "healLeft", "left click" }, { "healShiftLeft", "Shift + left click" }, { "healMiddle", "middle click" },
+		{ "healShiftMiddle", "Shift + middle click" }, { "healRight", "right click" },
+		{ "healShiftRight", "Shift + right click" }, { "healCtrlLeft", "Ctrl + left click" },
+		{ "healCtrlRight", "Ctrl + right click" }, { "healAltLeft", "Alt + left click" },
+	}) do
+		local key = PvpKey(click[1])
+		Dropdown(key, "PvP " .. click[2], ("What a %s on a heal button does while the PvP clicks are on."):format(click[2]),
+			ClickChoices(key))
+	end
+
 	Header("Buffs")
 	Checkbox("buffCheck", "Buff check", "Out of combat, buttons under the box for Priest buffs someone in the group is missing or about to lose: Fortitude and Divine Spirit at 5 minutes left (they last 1 hour), Shadow Protection at 1 minute (it lasts 10), Fear Ward once it is gone.")
 
@@ -286,6 +374,7 @@ frame:SetScript("OnEvent", function(self, _, loaded)
 	HolyMolyDB.downNow = HolyMolyDB.downNow or {}
 	MigrateClickDefaults()
 	MigrateBoxV2()
+	MigratePvpClicks()
 	local ok, err = pcall(RegisterPanel)
 	if not ok then
 		print("Holy Moly: the settings page could not be added: " .. tostring(err))

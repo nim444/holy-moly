@@ -4,6 +4,7 @@ One section per release, newest first. The release workflow uses the section who
 
 ## Unreleased
 
+- Heal buttons: a PvP set of clicks beside the usual ones, with its own spell-rank level. "Use PvP clicks" in the settings turns it on always, in battlegrounds and arenas, or with the Primary or Secondary talents, so switching your spec switches the clicks; chat says which set is on when it changes. The PvP set starts as a copy of your clicks.
 - The addon list's description names what Holy Moly does now (heal buttons with spell ranks, line buttons, low-mana warnings) instead of the old timers panel and heal report. New README with current screenshots.
 - Line buttons: about ten lines per button instead of three to five, some of them funny again (none claim deaths or threaten anyone). Low mana lines, the button's and the one after a fight, start with the skull marker and LOW MANA in capitals. The Dispels lines no longer mention curses or poisons, which a priest can't remove.
 - Heal buttons: the health text on the right has two lines, the health they have in white over the health they are missing in red ("1.2K" over "-600"), level with the name and mana line. "Dead" and "Offline" stay one line; both lines hide at full health.

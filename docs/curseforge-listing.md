@@ -43,7 +43,8 @@ buffs need a refresh. Built for Forever's addon rules: it works in combat withou
 - **Heal buttons:** one button per party or raid member with name and health bar, the missing health in red. Faint
   while they are fine, a red border under 30% health (you set the threshold). Click to heal, also in combat: left
   click Flash Heal (Lesser Heal until you learn it), right click your biggest heal, middle click Renew, Shift + left
-  click Power Word: Shield. Every click can be changed in the settings.
+  click Power Word: Shield. Every click can be changed in the settings, and a second PvP set can switch in with
+  your talent spec or in battlegrounds and arenas.
 - **The box:** your healing, absorbs, dispels and group deaths, a mana bar that glows red when mana runs low, and
   the mana each fight cost, with mana per minute.
 - **Hold Alt over the box after a fight:** healing per spell with icons and shares, who you healed and how often, and your

@@ -56,6 +56,8 @@ local CLICKS = {
 	{ key = "healCtrlRight", label = "Ctrl + right click", mods = "ctrl-", button = 2, press = "ctrl-RightButton" },
 	{ key = "healAltLeft", label = "Alt + left click", mods = "alt-", button = 1, press = "alt-LeftButton" },
 }
+-- The click set on the buttons: true while it is the PvP set (Settings.lua, "Use PvP clicks").
+local pvpApplied = false
 for _, click in ipairs(CLICKS) do
 	click.type = click.mods .. "type" .. click.button
 	click.spell = click.mods .. "spell" .. click.button
@@ -580,6 +582,9 @@ local function ShowTooltip(self)
 	GameTooltip:SetUnit(self.unit)
 	if self.isTank then
 		GameTooltip:AddLine("Tank", 0.35, 0.65, 1)
+	end
+	if pvpApplied then
+		GameTooltip:AddLine("PvP clicks", 1, 0.5, 0.25)
 	end
 	for _, click in ipairs(CLICKS) do
 		if click.text then
@@ -1207,7 +1212,7 @@ end
 ns.RankedSpell = RankedSpell
 
 local function CurrentTier()
-	local tier = ns.Get("healRank")
+	local tier = ns.Get(ns.ClickKey("healRank", pvpApplied))
 	return TIER_LABELS[tier] and tier or "HIGH"
 end
 
@@ -1231,10 +1236,21 @@ rankControl:SetAttribute("_onattributechanged", [=[
 	end
 ]=])
 
+local PaintRanks
+local announcedPvp = false -- the set chat last named, so it speaks only when the set changes
+
 local function ApplySpells()
+	local pvp = ns.PvpClicksOn()
+	if #buttons > 0 then
+		if pvp ~= announcedPvp then
+			print(pvp and ("Holy Moly: PvP clicks on (%s)."):format(ns.PvpClicksWhen()) or "Holy Moly: PvE clicks on.")
+		end
+		announcedPvp = pvp
+	end
+	pvpApplied = pvp
 	local tier = CurrentTier()
 	for _, click in ipairs(CLICKS) do
-		local actionType, spell = ClickAction(ns.Get(click.key))
+		local actionType, spell = ClickAction(ns.Get(ns.ClickKey(click.key, pvp)))
 		click.action = actionType
 		click.text = (actionType == "target" and "Target") or (actionType == "macro" and "Tell them to come close")
 			or spell
@@ -1253,6 +1269,7 @@ local function ApplySpells()
 		end
 	end
 	rankControl:SetAttribute("tier", tier)
+	PaintRanks() -- each set keeps its own level
 end
 
 -- The selector: five buttons in a row above the heal buttons, each in its level's colour. A click switches in combat
@@ -1265,7 +1282,7 @@ RegisterStateDriver(rankBar, "visibility", "[group] show; hide")
 local rankButtons = {}
 
 -- The chosen level: its colour bright and a white label. The others: their colour dimmed, the label in that colour.
-local function PaintRanks()
+function PaintRanks()
 	local tier = CurrentTier()
 	for _, button in ipairs(rankButtons) do
 		local on = button.tier == tier
@@ -1285,7 +1302,7 @@ end
 
 local function RankTooltip(self)
 	GameTooltip:SetOwner(self, "ANCHOR_TOP")
-	GameTooltip:SetText("Spell ranks: " .. TIER_LABELS[self.tier])
+	GameTooltip:SetText("Spell ranks: " .. TIER_LABELS[self.tier] .. (pvpApplied and " (PvP clicks)" or ""))
 	GameTooltip:AddLine("Lower ranks cost less mana. Switches in combat too.", 1, 1, 1, true)
 	local shown = {}
 	for _, click in ipairs(CLICKS) do
@@ -1339,7 +1356,7 @@ for i, tier in ipairs(TIERS) do
 	end
 	button:SetHighlightTexture("Interface\\Buttons\\UI-Listbox-Highlight2", "ADD")
 	button:HookScript("OnClick", function(self)
-		HolyMolyDB.settings.healRank = self.tier
+		HolyMolyDB.settings[ns.ClickKey("healRank", pvpApplied)] = self.tier
 		PaintRanks()
 		if GameTooltip:IsOwned(self) then
 			RankTooltip(self)
@@ -1358,6 +1375,7 @@ function ns.CheckHealButtons()
 		print("Holy Moly: the heal buttons aren't built yet (they are made out of combat).")
 		return
 	end
+	print(("Holy Moly check: %s clicks (PvP clicks: %s)."):format(pvpApplied and "PvP" or "PvE", ns.PvpClicksWhen()))
 	for _, click in ipairs(CLICKS) do
 		local actionType = button:GetAttribute(click.type)
 		local spell = button:GetAttribute(click.spell)
@@ -1968,10 +1986,15 @@ ns.OnSettingChanged("healGridPercent", function(percent)
 	RefreshPreview()
 end)
 for _, click in ipairs(CLICKS) do
-	ns.OnSettingChanged(click.key, function()
-		OutOfCombat(ApplySpells)
-	end)
+	for _, pvp in ipairs({ false, true }) do
+		ns.OnSettingChanged(ns.ClickKey(click.key, pvp), function()
+			OutOfCombat(ApplySpells)
+		end)
+	end
 end
+ns.OnSettingChanged("pvpClicks", function()
+	OutOfCombat(ApplySpells)
+end)
 ns.OnSettingChanged("reportChannel", function()
 	OutOfCombat(ApplySpells) -- the come-close lines go to that chat
 end)
@@ -2063,6 +2086,10 @@ frame:RegisterEvent("UNIT_DISPLAYPOWER")
 pcall(frame.RegisterEvent, frame, "UNIT_IN_RANGE_UPDATE")
 -- Role changes; an event this client doesn't have would raise an error, so it is tried.
 pcall(frame.RegisterEvent, frame, "PLAYER_ROLES_ASSIGNED")
+-- The PvP click set can follow the talent spec or the zone (a battleground or arena).
+pcall(frame.RegisterEvent, frame, "ACTIVE_TALENT_GROUP_CHANGED")
+pcall(frame.RegisterEvent, frame, "PLAYER_TALENT_UPDATE")
+frame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 frame:SetScript("OnEvent", function(_, event)
 	if event == "PLAYER_LOGIN" then
 		-- Settings.lua has set up HolyMolyDB on ADDON_LOADED.
@@ -2078,7 +2105,8 @@ frame:SetScript("OnEvent", function(_, event)
 	elseif event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD" then
 		OutOfCombat(RefreshDebuffs)
 		OutOfCombat(ApplySpells) -- the come-close lines carry names
-	elseif event == "UNIT_NAME_UPDATE" then
+	elseif event == "UNIT_NAME_UPDATE" or event == "ACTIVE_TALENT_GROUP_CHANGED" or event == "PLAYER_TALENT_UPDATE"
+		or event == "ZONE_CHANGED_NEW_AREA" then
 		OutOfCombat(ApplySpells)
 	end
 	QueueUpdate()
