@@ -422,18 +422,31 @@ local function RoleOf(button)
 end
 
 -- With a mana line the name moves up a little and the line sits under it; without one the name stays in the middle.
--- Font strings may move in combat (a druid changing form).
+-- The health text works the same way on the right: their health on the upper line, the deficit under it, and
+-- "Dead" or "Offline" alone in the middle. Font strings may move in combat (a druid changing form).
 local NAME_LIFT, MANA_DROP = 4, -6
-local NAME_SCALE, MANA_SCALE = 0.9, 0.8 -- of the small game font (10 to about 9 and 8)
-local function PlaceName(button, withMana)
-	if button.nameWithMana == withMana then
+local NAME_SCALE, MANA_SCALE, HEALTH_SCALE = 0.9, 0.8, 0.9 -- of the small game font (10 to about 9 and 8)
+local function PlaceText(button, withMana, twoLines)
+	if button.nameWithMana == withMana and button.healthTwoLines == twoLines then
 		return
 	end
-	button.nameWithMana = withMana
+	button.nameWithMana, button.healthTwoLines = withMana, twoLines
+	local nameY = withMana and NAME_LIFT or 0
+	local healthY = twoLines and NAME_LIFT or 0
+	button.hpNow:ClearAllPoints()
+	button.hpNow:SetPoint("RIGHT", -3, healthY)
 	local name = button.name
 	name:ClearAllPoints()
-	name:SetPoint("LEFT", button.class, "RIGHT", 3, withMana and NAME_LIFT or 0)
-	name:SetPoint("RIGHT", button.hp, "LEFT", -3, withMana and NAME_LIFT or 0)
+	name:SetPoint("LEFT", button.class, "RIGHT", 3, nameY)
+	name:SetPoint("RIGHT", button.hpNow, "LEFT", -3, nameY - healthY)
+end
+
+local function PlaceName(button, withMana)
+	PlaceText(button, withMana, button.healthTwoLines)
+end
+
+local function PlaceHealth(button, twoLines)
+	PlaceText(button, button.nameWithMana, twoLines)
 end
 
 -- The same text in both copies; which one shows is up to the curves.
@@ -498,21 +511,34 @@ local function UpdateButton(button)
 	button.health:SetMinMaxValues(0, UnitHealthMax(unit))
 	button.health:SetValue(UnitHealth(unit))
 	if UnitIsDeadOrGhost(unit) or not UnitIsConnected(unit) then
-		button.hp:SetText(UnitIsConnected(unit) and "Dead" or "Offline")
-		button.hp:SetTextColor(1, 1, 1)
-		button.hp:SetAlpha(1)
+		PlaceHealth(button, false)
+		button.hpNow:SetText(UnitIsConnected(unit) and "Dead" or "Offline")
+		button.hpNow:SetAlpha(1)
+		button.hp:SetText("")
+		button.hp:SetAlpha(0)
 		button.spark:SetAlpha(0)
 		button.content:SetAlpha(FADED_ALPHA)
 		button.low:SetAlpha(0)
 	else
-		-- "-600": the health they are missing, what a heal has to fill. Secret values may be formatted and joined,
-		-- and SetText takes the result; if this client refuses, the text stays empty and the bar still works. At
-		-- full health the text hides through missingCurve.
+		-- "1.2K" over "-600": the health they have and the health they are missing, what a heal has to fill. Secret
+		-- values may be formatted and joined, and SetText takes the result; if this client refuses, the text stays
+		-- empty and the bar still works. At full health both lines hide through missingCurve, and out of combat
+		-- (no secret values) they are emptied too, so the name gets the room.
+		PlaceHealth(button, true)
+		local full = false
+		pcall(function()
+			local missing = UnitHealthMissing(unit)
+			full = not issecretvalue(missing) and missing <= 0
+		end)
+		local okNow, now = pcall(function()
+			return AbbreviateLargeNumbers(UnitHealth(unit))
+		end)
 		local ok, text = pcall(function()
 			return "-" .. AbbreviateLargeNumbers(UnitHealthMissing(unit))
 		end)
-		button.hp:SetText(ok and text or "")
-		button.hp:SetTextColor(1, 0.45, 0.45)
+		button.hpNow:SetText((okNow and not full) and now or "")
+		button.hpNow:SetAlpha(UnitHealthPercent(unit, true, missingCurve))
+		button.hp:SetText((ok and not full) and text or "")
 		button.hp:SetAlpha(UnitHealthPercent(unit, true, missingCurve))
 		button.spark:SetAlpha(UnitHealthPercent(unit, true, missingCurve))
 		button.content:SetAlpha(UnitHealthPercent(unit, true, fadeCurve))
@@ -724,14 +750,24 @@ local function BuildLook(button)
 	fall:SetOrder(2)
 	button.flash = flashAnimation
 	local name = text:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	-- The health text, two lines on the right (PlaceText): hpNow their health in white (or "Dead"), hp the deficit in
+	-- red under it, level with the mana line.
+	local hpNow = text:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	local hp = text:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	for _, fontString in ipairs({ name, hp }) do
+	for _, fontString in ipairs({ name, hpNow, hp }) do
 		fontString:SetShadowColor(0, 0, 0, 1)
 		fontString:SetShadowOffset(1, -1)
 	end
-	hp:SetPoint("RIGHT", -3, 0)
-	hp:SetJustifyH("RIGHT")
-	hp:SetWordWrap(false)
+	for _, fontString in ipairs({ hpNow, hp }) do
+		pcall(fontString.SetTextScale, fontString, HEALTH_SCALE)
+		fontString:SetJustifyH("RIGHT")
+		fontString:SetWordWrap(false)
+	end
+	hpNow:SetPoint("RIGHT", -3, NAME_LIFT)
+	hpNow:SetTextColor(1, 1, 1)
+	button.hpNow = hpNow
+	hp:SetPoint("RIGHT", -3, MANA_DROP)
+	hp:SetTextColor(1, 0.45, 0.45)
 	button.hp = hp
 
 	-- The role icon at the left (SetRoleIcon), then the class icon, both on the text frame so they stay clear while the
@@ -747,16 +783,17 @@ local function BuildLook(button)
 	class:SetAlpha(0)
 	button.class = class
 
-	-- The name a size smaller than the health text, so the mana line fits under it. Scaled, not given a font file:
+	-- The name a size smaller, so the mana line fits under it. Scaled, not given a font file:
 	-- the game's font keeps its other alphabets (a Cyrillic name showed as boxes with a single font file). A client
 	-- without SetTextScale keeps the normal size.
 	pcall(name.SetTextScale, name, NAME_SCALE)
 	name:SetPoint("LEFT", class, "RIGHT", 3, 0)
-	name:SetPoint("RIGHT", hp, "LEFT", -3, 0)
+	name:SetPoint("RIGHT", hpNow, "LEFT", -3, -NAME_LIFT)
 	name:SetJustifyH("LEFT")
 	name:SetWordWrap(false)
 	button.name = name
 	button.nameWithMana = false
+	button.healthTwoLines = true
 
 	-- The mana line under the name: a light blue copy and an orange one (low mana), shown through their alpha.
 	for _, key in ipairs({ "mana", "manaLow" }) do
@@ -765,7 +802,7 @@ local function BuildLook(button)
 		line:SetShadowColor(0, 0, 0, 1)
 		line:SetShadowOffset(1, -1)
 		line:SetPoint("LEFT", class, "RIGHT", 3, MANA_DROP)
-		line:SetPoint("RIGHT", hp, "LEFT", -3, MANA_DROP)
+		line:SetPoint("RIGHT", hp, "LEFT", -3, 0)
 		line:SetJustifyH("LEFT")
 		line:SetWordWrap(false)
 		line:SetAlpha(0)
@@ -1747,15 +1784,19 @@ local function FillPreviewButton(button, sample)
 	button.health:SetValue(current)
 	local low = sample.health > 0 and sample.health * 100 < ns.Get("healGridPercent")
 	if sample.health == 0 then
-		button.hp:SetText("Dead")
-		button.hp:SetTextColor(1, 1, 1)
-		button.hp:SetAlpha(1)
+		PlaceHealth(button, false)
+		button.hpNow:SetText("Dead")
+		button.hpNow:SetAlpha(1)
+		button.hp:SetText("")
+		button.hp:SetAlpha(0)
 		button.spark:SetAlpha(0)
 		button.content:SetAlpha(FADED_ALPHA)
 	else
 		local missing = sample.max - current
-		button.hp:SetText("-" .. AbbreviateLargeNumbers(math.floor(missing + 0.5)))
-		button.hp:SetTextColor(1, 0.45, 0.45)
+		PlaceHealth(button, true)
+		button.hpNow:SetText(missing > 0 and AbbreviateLargeNumbers(math.floor(current + 0.5)) or "")
+		button.hpNow:SetAlpha(missing > 0 and 1 or 0)
+		button.hp:SetText(missing > 0 and ("-" .. AbbreviateLargeNumbers(math.floor(missing + 0.5))) or "")
 		button.hp:SetAlpha(missing > 0 and 1 or 0)
 		button.spark:SetAlpha(missing > 0 and 1 or 0)
 		button.content:SetAlpha(low and 1 or FADED_ALPHA)
