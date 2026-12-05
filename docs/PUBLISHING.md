@@ -20,9 +20,9 @@ How a version gets from this repo to players. The repo is public since 11 Nov 20
   curseforge.com; new accounts get a random `user_...` name).
 - **Donations:** set the CurseForge project's donation link to PayPal, `https://paypal.me/nim4k`. The same link is
   in the README, `.github/FUNDING.yml` (GitHub's Sponsor button) and `## X-Donate` in the TOC.
-- **Screenshots:** in `docs/screenshots/` (dungeon and raid heal buttons, the box with buff check and timers, the
-  tooltip after a fight, buff check, the chat report), cropped to the addon with every player name blurred; keep
-  doing that for new ones. Still missing: the settings page.
+- **Screenshots:** in `docs/screenshots/` (raid and party heal buttons, the box after a raid boss, the heal-button
+  settings), cropped to the addon UI with no chat; player names stay readable since 22 Nov 2026. Still missing: a
+  current Alt-hover tooltip and a battleground.
 - **What stays in the public repo:**
   - `reference/blizzard/` (a copy of a Blizzard forum thread) is gitignored and was removed from the history before
     going public; only the link stays.

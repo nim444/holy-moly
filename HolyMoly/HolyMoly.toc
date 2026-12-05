@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## AllowLoadGameType: forever
 ## Title: Holy Moly
-## Notes: The Priest's companion for WoW Forever: healing, shields, dispels, deaths and mana per fight, HoT, shield and dispel timers, fight history, a heal report and a buff check.
+## Notes: The Priest's healing companion for WoW Forever: click-to-heal buttons with spell ranks, healing, shields, dispels and deaths per fight, group chat lines, low-mana warnings and a buff check.
 ## Author: nim444
 ## Version: 0.4.0
 ## IconTexture: Interface\AddOns\HolyMoly\Media\Icon
