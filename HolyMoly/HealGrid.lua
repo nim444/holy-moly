@@ -1459,7 +1459,7 @@ local function Subgroup(index)
 	end
 end
 
--- A small raid (up to SMALL_RAID people, a 10-man): by role instead of by group. Each tank alone and full width on
+-- A small raid (up to SMALL_RAID people, a 10-man, not in a battleground): by role instead of by group. Each tank alone and full width on
 -- its own row, then the healers two by two, then everyone else two by two, with a small gap between the parts.
 -- Healer means the game's HEALER role, and you always count as one (you're the Priest running this). Anyone
 -- without a role, or with a role the game keeps secret, goes with the damage dealers.
@@ -1528,7 +1528,7 @@ local function LayoutSmallRaid(present)
 	end
 end
 
--- The raid layout (over SMALL_RAID people): one row per group, your own group on the top row, then a small gap and
+-- The raid layout (over SMALL_RAID people, and every battleground raid, Warsong Gulch's 10 too): one row per group, your own group on the top row, then a small gap and
 -- the other groups in order, so you heal your group first and still see everyone. Runs out of combat like the party layout; a group change
 -- during a fight waits for its end. If the game names no groups, the buttons keep their order by raid number.
 local function LayoutRaid()
@@ -1541,7 +1541,8 @@ local function LayoutRaid()
 			present[#present + 1] = button
 		end
 	end
-	if #present <= SMALL_RAID then
+	local _, instanceKind = IsInInstance()
+	if #present <= SMALL_RAID and instanceKind ~= "pvp" then
 		LayoutSmallRaid(present)
 		return
 	end
