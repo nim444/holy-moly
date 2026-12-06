@@ -1459,7 +1459,7 @@ local function Subgroup(index)
 	end
 end
 
--- A small raid (up to SMALL_RAID people, a 10-man, not in a battleground): by role instead of by group. Each tank alone and full width on
+-- A small raid (up to SMALL_RAID people, a 10-man; battlegrounds below): by role instead of by group. Each tank alone and full width on
 -- its own row, then the healers two by two, then everyone else two by two, with a small gap between the parts.
 -- Healer means the game's HEALER role, and you always count as one (you're the Priest running this). Anyone
 -- without a role, or with a role the game keeps secret, goes with the damage dealers.
@@ -1528,79 +1528,149 @@ local function LayoutSmallRaid(present)
 	end
 end
 
--- The raid layout (over SMALL_RAID people, and every battleground raid, Warsong Gulch's 10 too): one row per group, your own group on the top row, then a small gap and
--- the other groups in order, so you heal your group first and still see everyone. Runs out of combat like the party layout; a group change
--- during a fight waits for its end. If the game names no groups, the buttons keep their order by raid number.
-local function LayoutRaid()
-	if InCombatLockdown() or #raidButtons == 0 or not IsInRaid() then
-		return
-	end
-	local present = {}
-	for _, button in ipairs(raidButtons) do
-		if UnitExists(button.unit) then
-			present[#present + 1] = button
-		end
-	end
-	local _, instanceKind = IsInInstance()
-	if #present <= SMALL_RAID and instanceKind ~= "pvp" then
-		LayoutSmallRaid(present)
-		return
-	end
-	local mine
-	local groups = {}
-	for i, button in ipairs(raidButtons) do
-		if UnitExists(button.unit) then
-			local group = Subgroup(i)
-			if not group then
-				return
-			end
-			groups[group] = groups[group] or {}
-			table.insert(groups[group], button)
-			if not mine then
+-- The two raid layouts share a block, so the battleground one adds no local to this file, which is at Lua's limit
+-- of 200 locals in one chunk.
+local LayoutRaid
+do
+	-- A battleground of up to SMALL_RAID people (Warsong Gulch's 10): two by two like a 10-man, as wide as the spell-rank
+	-- row. Your own group first, then a small gap and everyone else by group. The game fills battleground groups as people
+	-- join (5, 3 and 2, say), so rows of one group each would be ragged; only your group is kept apart.
+	local function LayoutBattleground()
+		local mine
+		local people = {}
+		for i, button in ipairs(raidButtons) do
+			if UnitExists(button.unit) then
+				local group = Subgroup(i) or 9
+				people[#people + 1] = { button = button, group = group, index = i }
 				local ok, isMe = pcall(UnitIsUnit, button.unit, "player")
 				if ok and not issecretvalue(isMe) and isMe then
 					mine = group
 				end
 			end
 		end
-	end
-	local order = {}
-	if mine then
-		order[1] = mine
-	end
-	for group = 1, 8 do
-		if groups[group] and group ~= mine then
-			order[#order + 1] = group
+		table.sort(people, function(a, b)
+			if (a.group == mine) ~= (b.group == mine) then
+				return a.group == mine
+			end
+			if a.group ~= b.group then
+				return a.group < b.group
+			end
+			return a.index < b.index
+		end)
+		local own, others = {}, {}
+		for _, person in ipairs(people) do
+			table.insert(person.group == mine and own or others, person.button)
+		end
+		local key = "bg:"
+		for _, part in ipairs({ own, others }) do
+			for _, button in ipairs(part) do
+				key = key .. button.unit .. ","
+			end
+			key = key .. ";"
+		end
+		if key == lastRaidLayout then
+			return
+		end
+		lastRaidLayout = key
+		local row = 0
+		for _, part in ipairs({ own, others }) do
+			if #part > 0 then
+				if row > 0 then
+					row = row + GROUP_GAP
+				end
+				for i, button in ipairs(part) do
+					Place(button, (i - 1) % SMALL_COLUMNS, row + math.floor((i - 1) / SMALL_COLUMNS))
+				end
+				row = row + math.ceil(#part / SMALL_COLUMNS)
+			end
+		end
+		local slot = 0
+		for _, button in ipairs(raidButtons) do
+			if not UnitExists(button.unit) then
+				Place(button, slot % SMALL_COLUMNS, row + math.floor(slot / SMALL_COLUMNS))
+				slot = slot + 1
+			end
 		end
 	end
-	local key = ""
-	for _, group in ipairs(order) do
-		key = key .. group .. ":"
-		for _, button in ipairs(groups[group]) do
-			key = key .. button.unit .. ","
+
+	-- The raid layout (over SMALL_RAID people, also in a bigger battleground): one row per group, your own group on the top row, then a small gap and
+	-- the other groups in order, so you heal your group first and still see everyone. Runs out of combat like the party layout; a group change
+	-- during a fight waits for its end. If the game names no groups, the buttons keep their order by raid number.
+	function LayoutRaid()
+		if InCombatLockdown() or #raidButtons == 0 or not IsInRaid() then
+			return
 		end
-		key = key .. ";"
-	end
-	if key == lastRaidLayout then
-		return
-	end
-	lastRaidLayout = key
-	local row = 0
-	for n, group in ipairs(order) do
-		for i, button in ipairs(groups[group]) do
-			Place(button, (i - 1) % RAID_COLUMNS, row + math.floor((i - 1) / RAID_COLUMNS))
+		local present = {}
+		for _, button in ipairs(raidButtons) do
+			if UnitExists(button.unit) then
+				present[#present + 1] = button
+			end
 		end
-		row = row + math.ceil(#groups[group] / RAID_COLUMNS)
-		if n == 1 and mine then
-			row = row + GROUP_GAP
+		if #present <= SMALL_RAID then
+			local _, instanceKind = IsInInstance()
+			if instanceKind == "pvp" then
+				LayoutBattleground()
+			else
+				LayoutSmallRaid(present)
+			end
+			return
 		end
-	end
-	-- Buttons of people not in the raid are hidden by the game; park them after the others.
-	local slot = 0
-	for _, button in ipairs(raidButtons) do
-		if not UnitExists(button.unit) then
-			Place(button, slot % RAID_COLUMNS, row + math.floor(slot / RAID_COLUMNS))
-			slot = slot + 1
+		local mine
+		local groups = {}
+		for i, button in ipairs(raidButtons) do
+			if UnitExists(button.unit) then
+				local group = Subgroup(i)
+				if not group then
+					return
+				end
+				groups[group] = groups[group] or {}
+				table.insert(groups[group], button)
+				if not mine then
+					local ok, isMe = pcall(UnitIsUnit, button.unit, "player")
+					if ok and not issecretvalue(isMe) and isMe then
+						mine = group
+					end
+				end
+			end
+		end
+		local order = {}
+		if mine then
+			order[1] = mine
+		end
+		for group = 1, 8 do
+			if groups[group] and group ~= mine then
+				order[#order + 1] = group
+			end
+		end
+		local key = ""
+		for _, group in ipairs(order) do
+			key = key .. group .. ":"
+			for _, button in ipairs(groups[group]) do
+				key = key .. button.unit .. ","
+			end
+			key = key .. ";"
+		end
+		if key == lastRaidLayout then
+			return
+		end
+		lastRaidLayout = key
+		local row = 0
+		for n, group in ipairs(order) do
+			for i, button in ipairs(groups[group]) do
+				Place(button, (i - 1) % RAID_COLUMNS, row + math.floor((i - 1) / RAID_COLUMNS))
+			end
+			row = row + math.ceil(#groups[group] / RAID_COLUMNS)
+			if n == 1 and mine then
+				row = row + GROUP_GAP
+			end
+		end
+		-- Buttons of people not in the raid are hidden by the game; park them after the others.
+		local slot = 0
+		for _, button in ipairs(raidButtons) do
+			if not UnitExists(button.unit) then
+				Place(button, slot % RAID_COLUMNS, row + math.floor(slot / RAID_COLUMNS))
+				slot = slot + 1
+			end
 		end
 	end
 end
