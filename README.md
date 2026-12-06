@@ -91,7 +91,9 @@ choice is saved, and it switches in combat too. Hover the row to see the rank of
 
 - **Party:** the tank alone on the first row, then everyone else two by two; your own mana on top.
 - **Raid of 10 or fewer:** each tank on a full row, then the healers, then the damage dealers, two by two.
-- **Warsong Gulch (a battleground of 10 or fewer):** two by two, your own group first, then everyone else.
+- **Warsong Gulch (a battleground of 10 or fewer):** two by two, the front line first (whoever you mark with
+  `/holy tank`, such as your flag carrier, then warriors, rogues, paladins, shamans and druids), then the back line
+  (hunters, mages, warlocks, priests and healers), you last.
 - **Bigger raids and battlegrounds:** one row per group, your own group first.
 - **Tank:** the group finder's tank role, a raid's main tank, or whoever you mark with `/holy tank`. Healers get a
   cross and damage dealers a sword.

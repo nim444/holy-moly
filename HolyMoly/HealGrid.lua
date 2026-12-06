@@ -1533,36 +1533,54 @@ end
 local LayoutRaid
 do
 	-- A battleground of up to SMALL_RAID people (Warsong Gulch's 10): two by two like a 10-man, as wide as the spell-rank
-	-- row. Your own group first, then a small gap and everyone else by group. The game fills battleground groups as people
-	-- join (5, 3 and 2, say), so rows of one group each would be ragged; only your group is kept apart.
+	-- row, ordered for the fight instead of by group (the game fills battleground groups as people join). First the
+	-- front line: whoever you marked with /holy tank (your flag carrier, say), warriors and rogues, then paladins,
+	-- shamans and druids, who often fight in melee. A small gap, then the back line: hunters, mages, warlocks, priests
+	-- and anyone the game gives the healer role, with you last.
+	local BG_ORDER = { WARRIOR = 1, ROGUE = 2, PALADIN = 3, SHAMAN = 4, DRUID = 5, HUNTER = 6, MAGE = 7, WARLOCK = 8,
+		PRIEST = 9 }
+	local FRONT_LINE = 5 -- ranks up to this one are the front line
+	local function BattlegroundRank(unit)
+		local ok, isMe = pcall(UnitIsUnit, unit, "player")
+		if ok and not issecretvalue(isMe) and isMe then
+			return 99
+		end
+		local okTank, tank = pcall(IsTank, unit)
+		if okTank and tank then
+			return 0
+		end
+		if UnitGroupRolesAssigned then
+			local role = UnitGroupRolesAssigned(unit)
+			if not issecretvalue(role) and role == "HEALER" then
+				return 10
+			end
+		end
+		local okClass, _, classFile = pcall(UnitClass, unit)
+		if okClass and classFile and not issecretvalue(classFile) and BG_ORDER[classFile] then
+			return BG_ORDER[classFile]
+		end
+		return FRONT_LINE + 1 -- class unknown: with the back line
+	end
+
 	local function LayoutBattleground()
-		local mine
 		local people = {}
 		for i, button in ipairs(raidButtons) do
 			if UnitExists(button.unit) then
-				local group = Subgroup(i) or 9
-				people[#people + 1] = { button = button, group = group, index = i }
-				local ok, isMe = pcall(UnitIsUnit, button.unit, "player")
-				if ok and not issecretvalue(isMe) and isMe then
-					mine = group
-				end
+				people[#people + 1] = { button = button, rank = BattlegroundRank(button.unit), index = i }
 			end
 		end
 		table.sort(people, function(a, b)
-			if (a.group == mine) ~= (b.group == mine) then
-				return a.group == mine
-			end
-			if a.group ~= b.group then
-				return a.group < b.group
+			if a.rank ~= b.rank then
+				return a.rank < b.rank
 			end
 			return a.index < b.index
 		end)
-		local own, others = {}, {}
+		local front, back = {}, {}
 		for _, person in ipairs(people) do
-			table.insert(person.group == mine and own or others, person.button)
+			table.insert(person.rank <= FRONT_LINE and front or back, person.button)
 		end
 		local key = "bg:"
-		for _, part in ipairs({ own, others }) do
+		for _, part in ipairs({ front, back }) do
 			for _, button in ipairs(part) do
 				key = key .. button.unit .. ","
 			end
@@ -1573,7 +1591,7 @@ do
 		end
 		lastRaidLayout = key
 		local row = 0
-		for _, part in ipairs({ own, others }) do
+		for _, part in ipairs({ front, back }) do
 			if #part > 0 then
 				if row > 0 then
 					row = row + GROUP_GAP
