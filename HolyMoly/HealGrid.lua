@@ -625,10 +625,12 @@ altFrame:SetScript("OnEvent", function(_, _, key)
 	end
 end)
 
+-- width: for a button wider or narrower than the setting; its columns are that wide too.
 local function Place(button, column, row, width)
+	width = width or ButtonWidth()
 	button:ClearAllPoints()
-	button:SetSize(width or ButtonWidth(), BUTTON_HEIGHT)
-	button:SetPoint("TOPLEFT", column * (ButtonWidth() + GAP), -row * (BUTTON_HEIGHT + GAP))
+	button:SetSize(width, BUTTON_HEIGHT)
+	button:SetPoint("TOPLEFT", column * (width + GAP), -row * (BUTTON_HEIGHT + GAP))
 end
 
 local NoteClick -- defined with the click settings below
@@ -1532,14 +1534,17 @@ end
 -- of 200 locals in one chunk.
 local LayoutRaid
 do
-	-- A battleground of up to SMALL_RAID people (Warsong Gulch's 10): two by two like a 10-man, as wide as the spell-rank
-	-- row, ordered for the fight instead of by group (the game fills battleground groups as people join). First the
+	-- A battleground of up to MID_BATTLEGROUND people: as wide as the spell-rank row, so it stays clear of what sits
+	-- beside the grid, and ordered for the fight instead of by group (the game fills battleground groups as people
+	-- join). Up to SMALL_RAID (Warsong Gulch's 10) two by two, above that (Arathi Basin's and Darkspear Islands' 15)
+	-- three narrower buttons to a row, but not under MIN_WIDTH, so the names stay readable. First the
 	-- front line: whoever you marked with /holy tank (your flag carrier, say), warriors and rogues, then paladins,
 	-- shamans and druids, who often fight in melee. A small gap, then the back line: hunters, mages, warlocks, priests
 	-- and anyone the game gives the healer role, with you last.
 	local BG_ORDER = { WARRIOR = 1, ROGUE = 2, PALADIN = 3, SHAMAN = 4, DRUID = 5, HUNTER = 6, MAGE = 7, WARLOCK = 8,
 		PRIEST = 9 }
 	local FRONT_LINE = 5 -- ranks up to this one are the front line
+	local MID_BATTLEGROUND, MID_COLUMNS, MIN_WIDTH = 15, 3, 100
 	local function BattlegroundRank(unit)
 		local ok, isMe = pcall(UnitIsUnit, unit, "player")
 		if ok and not issecretvalue(isMe) and isMe then
@@ -1562,6 +1567,21 @@ do
 		return FRONT_LINE + 1 -- class unknown: with the back line
 	end
 
+	-- Columns and button width by the battleground's size, not only by who is in it, so the grid doesn't change shape
+	-- as people join and leave. Without a usable size from the game, the head count decides.
+	local function BattlegroundColumns(count)
+		local ok, _, _, _, _, size = pcall(GetInstanceInfo)
+		if ok and type(size) == "number" and not issecretvalue(size) and size <= MID_BATTLEGROUND then
+			count = math.max(count, size)
+		end
+		if count <= SMALL_RAID then
+			return SMALL_COLUMNS, ButtonWidth()
+		end
+		local full = SMALL_COLUMNS * ButtonWidth() + (SMALL_COLUMNS - 1) * GAP
+		local width = math.floor((full - (MID_COLUMNS - 1) * GAP) / MID_COLUMNS)
+		return MID_COLUMNS, math.min(ButtonWidth(), math.max(MIN_WIDTH, width))
+	end
+
 	local function LayoutBattleground()
 		local people = {}
 		for i, button in ipairs(raidButtons) do
@@ -1579,7 +1599,8 @@ do
 		for _, person in ipairs(people) do
 			table.insert(person.rank <= FRONT_LINE and front or back, person.button)
 		end
-		local key = "bg:"
+		local columns, width = BattlegroundColumns(#people)
+		local key = "bg" .. columns .. ":"
 		for _, part in ipairs({ front, back }) do
 			for _, button in ipairs(part) do
 				key = key .. button.unit .. ","
@@ -1597,21 +1618,21 @@ do
 					row = row + GROUP_GAP
 				end
 				for i, button in ipairs(part) do
-					Place(button, (i - 1) % SMALL_COLUMNS, row + math.floor((i - 1) / SMALL_COLUMNS))
+					Place(button, (i - 1) % columns, row + math.floor((i - 1) / columns), width)
 				end
-				row = row + math.ceil(#part / SMALL_COLUMNS)
+				row = row + math.ceil(#part / columns)
 			end
 		end
 		local slot = 0
 		for _, button in ipairs(raidButtons) do
 			if not UnitExists(button.unit) then
-				Place(button, slot % SMALL_COLUMNS, row + math.floor(slot / SMALL_COLUMNS))
+				Place(button, slot % columns, row + math.floor(slot / columns), width)
 				slot = slot + 1
 			end
 		end
 	end
 
-	-- The raid layout (over SMALL_RAID people, also in a bigger battleground): one row per group, your own group on the top row, then a small gap and
+	-- The raid layout (over SMALL_RAID people, and a battleground over MID_BATTLEGROUND): one row per group, your own group on the top row, then a small gap and
 	-- the other groups in order, so you heal your group first and still see everyone. Runs out of combat like the party layout; a group change
 	-- during a fight waits for its end. If the game names no groups, the buttons keep their order by raid number.
 	function LayoutRaid()
@@ -1624,13 +1645,12 @@ do
 				present[#present + 1] = button
 			end
 		end
-		if #present <= SMALL_RAID then
-			local _, instanceKind = IsInInstance()
-			if instanceKind == "pvp" then
-				LayoutBattleground()
-			else
-				LayoutSmallRaid(present)
-			end
+		local _, instanceKind = IsInInstance()
+		if instanceKind == "pvp" and #present <= MID_BATTLEGROUND then
+			LayoutBattleground()
+			return
+		elseif #present <= SMALL_RAID then
+			LayoutSmallRaid(present)
 			return
 		end
 		local mine
