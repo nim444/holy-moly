@@ -38,6 +38,10 @@ local DEFAULTS = {
 	manaBar = true, -- your mana as its own bar, dragged anywhere (HealGrid.lua)
 	manaBarWidth = 220,
 	history = true,
+	castPop = "OFF", -- the cast pop-up for videos (CastPop.lua): "OFF", "CLICKS" (heal-button clicks) or "ALL" (every spell)
+	castPopScale = 1,
+	castPopSeconds = 1,
+	castPopTrail = true,
 	pvpClicks = "NEVER", -- when the PvP click set is on: "NEVER", "ALWAYS", "BATTLEGROUND", "PRIMARY" or "SECONDARY"
 }
 
@@ -341,6 +345,21 @@ local function RegisterPanel()
 		Dropdown(key, "PvP " .. click[2], ("What a %s on a heal button does while the PvP clicks are on."):format(click[2]),
 			ClickChoices(key))
 	end
+
+	Header("Cast pop-up (for videos)")
+	Dropdown("castPop", "Show my casts", "A pop-up that shows people watching what you click: a mouse with the button you pressed lit, Shift, Ctrl or Alt beside it, the spell's icon filling up while it casts, and who it is for. It shows only when a spell really starts. Every spell: casts from your action bars too, without the mouse.", {
+		{ "OFF", "Off" },
+		{ "CLICKS", "Heal button clicks" },
+		{ "ALL", "Every spell" },
+	})
+	Button("Move and size", "Place it", "Closes these settings and shows sample casts: drag the pop-up where you want it and turn the mouse wheel over it for the size, then click Done. /holy pop does the same.", function()
+		ns.PlaceCastPop()
+	end)
+	Slider("castPopScale", "Size", "How big the cast pop-up is.", 0.5, 3, 0.1,
+		function(value) return Percent(value * 100 + 0.5) end)
+	Slider("castPopSeconds", "Stays for", "How long the pop-up stays after the spell goes off, before it fades.", 0.5, 4, 0.25,
+		function(value) return ("%.2f s"):format(value) end)
+	Checkbox("castPopTrail", "Show the last two casts", "Your last two casts beside the pop-up, small and faded, while it is showing.")
 
 	Header("Buffs")
 	Checkbox("buffCheck", "Buff check", "Out of combat, buttons under the box for Priest buffs someone in the group is missing or about to lose: Fortitude and Divine Spirit at 5 minutes left (they last 1 hour), Shadow Protection at 1 minute (it lasts 10), Fear Ward once it is gone.")

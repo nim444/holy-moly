@@ -16,4 +16,5 @@ HotTimers.lua
 BuffCheck.lua
 HealGrid.xml
 HealGrid.lua
+CastPop.lua
 MinimapButton.lua

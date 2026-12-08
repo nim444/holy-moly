@@ -63,6 +63,7 @@ for _, click in ipairs(CLICKS) do
 	click.spell = click.mods .. "spell" .. click.button
 	click.macrotext = click.mods .. "macrotext" .. click.button
 end
+ns.clicks = CLICKS
 
 -- A click as the secure button reads it: the held modifiers in the game's order (alt, ctrl, shift) and the mouse
 -- button. A combination no click is set for (Ctrl and Shift together, say) does nothing.
@@ -1100,6 +1101,9 @@ NoteClick = function(button, press)
 		local instant = click.text == SHIELD or click.text == RENEW or INSTANTS[click.text]
 		pendingCast = { button = button, time = GetTime(), spell = click.text,
 			wait = instant and INSTANT_WAIT or CAST_WAIT }
+		if ns.NotePress then
+			ns.NotePress(button, click) -- the cast pop-up (CastPop.lua)
+		end
 	end
 end
 

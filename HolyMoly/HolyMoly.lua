@@ -1092,6 +1092,8 @@ SlashCmdList.HOLYMOLY = function(msg)
 		ns.ToggleHealGrid()
 	elseif msg == "preview" or msg == "preview 5" or msg == "preview 10" then
 		ns.TogglePreview(false, msg == "preview 10" and 10 or 5)
+	elseif msg == "pop" then
+		ns.PlaceCastPop()
 	elseif msg == "soul" then
 		ns.DebugWeakenedSoul()
 	elseif msg == "tank" then
@@ -1099,7 +1101,7 @@ SlashCmdList.HOLYMOLY = function(msg)
 	elseif msg == "tank clear" then
 		ns.ClearTanks()
 	else
-		print("Holy Moly: /holy reset | show | hide | heals | preview [10] | config | check | tank | tank clear. Drag the box to move it.")
+		print("Holy Moly: /holy reset | show | hide | heals | preview [10] | pop | config | check | tank | tank clear. Drag the box to move it.")
 	end
 end
 

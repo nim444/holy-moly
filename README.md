@@ -102,6 +102,15 @@ choice is saved, and it switches in combat too. Hover the row to see the rank of
 
 Drag the heal buttons by the small Holy Moly icon at their top left; drag the box anywhere.
 
+### Cast pop-up, for videos
+
+Off by default. It shows people watching what you click: a mouse with the button you pressed lit, Shift, Ctrl or Alt
+beside it, the spell's icon filling up while it casts and bursting when it goes off, and who it is for, with your last
+two casts small beside it. It shows only when a spell really starts, so clicking again and again doesn't flood it.
+
+Turn it on under "Show my casts" in the settings, for heal-button clicks or every spell. `/holy pop` (or "Place it" in
+the settings) runs sample casts while you drag it where you want it and size it with the mouse wheel.
+
 ### Commands
 
 | Command | Does |
@@ -109,6 +118,7 @@ Drag the heal buttons by the small Holy Moly icon at their top left; drag the bo
 | `/holy config` | Opens the settings (also Options > AddOns > Holy Moly) |
 | `/holy heals` | Turns the heal buttons on or off (also Shift-click the minimap button) |
 | `/holy preview`, `/holy preview 10` | Shows a sample party of 5 or raid of 10 where the heal buttons sit |
+| `/holy pop` | Turns the cast pop-up on and lets you move and size it |
 | `/holy tank`, `/holy tank clear` | Marks your target as a tank (again to unmark), or clears every mark |
 | `/holy check` | Prints which click set is on, what each click is set to and, for a minute, the spell and rank it really casts |
 | `/holy reset`, `/holy show`, `/holy hide` | Resets the totals, shows or hides the box |
@@ -126,6 +136,7 @@ Options > AddOns > Holy Moly:
   what each click casts, the debuff display and the gray out-of-range buttons, with a party and a raid preview.
 - **PvP clicks:** when the PvP set is on (never, always, in battlegrounds and arenas, or with the Primary or
   Secondary talents) and what each of its clicks casts.
+- **Cast pop-up:** off, heal-button clicks or every spell, its place, size, how long it stays and the last two casts.
 - **Buffs:** the buff check on or off; its description lists when each buff is due.
 - **Mana:** the mana bar and its width, the low-mana warning and threshold, asking the group to wait after a fight,
   and the /oom emote with it.
@@ -176,7 +187,7 @@ and /emote from addons outside instances only work straight from a click.
 
 | Path | What |
 |---|---|
-| `HolyMoly/` | The addon: `Settings.lua` (saved variables and the options page, loads first), `HolyMoly.lua` (box, totals, tooltip, line buttons), `HealGrid.lua` and `HealGrid.xml` (heal buttons), `Mana.lua`, `HotTimers.lua` (Weakened Soul and aura timers), `BuffCheck.lua`, `MinimapButton.lua`, `Media/` |
+| `HolyMoly/` | The addon: `Settings.lua` (saved variables and the options page, loads first), `HolyMoly.lua` (box, totals, tooltip, line buttons), `HealGrid.lua` and `HealGrid.xml` (heal buttons), `CastPop.lua` (cast pop-up), `Mana.lua`, `HotTimers.lua` (Weakened Soul and aura timers), `BuffCheck.lua`, `MinimapButton.lua`, `Media/` |
 | `tools/make_icons.py` | Draws the logo and the trash icon |
 | `tools/package.sh`, `.github/workflows/release.yml` | The release zip and the tag-triggered GitHub release ([docs/PUBLISHING.md](docs/PUBLISHING.md)) |
 | `docs/screenshots/` | The screenshots here and on CurseForge |
