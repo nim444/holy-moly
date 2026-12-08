@@ -26,7 +26,7 @@
 - **Heal buttons.** One button per party or raid member that you click to heal, in combat too. Each shows the
   class icon, a role mark, the name, a health bar and their health in two lines, what they have over what they are
   missing ("1.2K" over "-600"), with mana under every mana user's name ("23% · 1,044"). A red border under the low-health threshold, gray beyond 40 yards, a colored glow
-  and icons for debuffs you can dispel, and Weakened Soul and your Prayer of Mending (with its jumps left) on the
+  and icons for debuffs you can dispel (one small icon in battlegrounds, so the name and health stay readable), and Weakened Soul and your Prayer of Mending (with its jumps left) on the
   button that has them.
 - **Spell ranks.** A Low / Low+ / Mid / Mid+ / High row above the buttons picks the rank every click casts, so the
   small hits get a small heal and your mana lasts the dungeon.

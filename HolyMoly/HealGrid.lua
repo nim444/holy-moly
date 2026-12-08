@@ -888,10 +888,10 @@ local function BuildLook(button)
 end
 
 -- Debuffs you can dispel. Forever hides auras from addon code in combat, so no addon code reads them: each heal
--- button gets two of the game's own aura containers (CustomAuraContainerTemplate), pointed once at the button's unit
+-- button gets three of the game's own aura containers (CustomAuraContainerTemplate), pointed once at the button's unit
 -- with the DISPEL_FILTER. The game fills them in, also in combat: the glow's single slot takes the first such debuff
 -- and the game colors the glow texture by its type; the icon group shows up to DEBUFF_ICONS of them with icon,
--- countdown sweep, stack count and a border in the type's color. X-Perl draws its debuff highlight and aura rows the
+-- countdown sweep, stack count and a border in the type's color, or in battlegrounds a single small one. X-Perl draws its debuff highlight and aura rows the
 -- same way. The containers' buttons are set up once as the game makes them (initializeFrame), before it locks them
 -- away from addon code; they take no clicks, so a click on an icon or the glow still casts the heal button's spell.
 -- A container's size is secret once it shows auras, so nothing is anchored to one.
@@ -931,63 +931,98 @@ local function InitGlowSlot(slot, holder)
 	})
 end
 
-local function InitDebuffIcon(icon)
-	icon:EnableMouse(false)
-	icon:SetSize(DEBUFF_ICON_SIZE, DEBUFF_ICON_SIZE)
-	icon.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-	icon.TextHolder:SetFrameLevel(icon.CooldownHolder.Cooldown:GetFrameLevel() + 1)
-	icon:SetIcon(icon.Icon)
-	icon:SetApplicationCount(icon.TextHolder.Count)
-	icon:SetDurationCooldown(icon.CooldownHolder.Cooldown)
-	icon:AddDispelTypeTexture(icon.Border, {
-		showWhenHarmful = true,
-		showWithoutDispelType = true,
-		style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset,
-	})
-end
+-- In a block, so its helpers don't count toward this file's limit of 200 locals.
+local BuildDebuffs, RefreshDebuffs
+do
+	-- In a battleground people carry many debuffs at once, and three icons hid the name and ran into the health text.
+	-- There a button shows one small icon at the far left, over the role mark; the glow still says that there is
+	-- something to dispel, and of which type.
+	local SMALL_ICON_SIZE, SMALL_ICON_LEFT = 14, 2
 
-local function BuildDebuffs(button)
-	local holder = GlowHolder(button)
-	local glow = CreateFrame("AuraContainer", nil, holder, "CustomAuraContainerTemplate")
-	glow:SetUsingParentLevel(true)
-	glow:SetAllPoints()
-	glow:AddAuraSlot("debuff", "HARMFUL", {
-		candidateFilters = DISPEL_TYPES,
-		initializeFrame = function(slot)
-			InitGlowSlot(slot, holder)
-		end,
-	})
-	glow:SetAuraSlotFilterString("debuff", DISPEL_FILTER)
-
-	local icons = CreateFrame("AuraContainer", nil, button,
-		"CustomAuraContainerTemplate, DisableUntrustedLayoutScriptsTemplate")
-	PlaceDebuffIcons(icons, button)
-	icons:AddAuraGroup("debuffs", "HARMFUL", {
-		templateNames = { "HolyMolyDebuffIconTemplate" },
-		initializeFrame = InitDebuffIcon,
-		layout = { elementSpacing = 2, lineSpacing = 1, layoutIndex = 1 },
-	})
-	icons:SetAuraGroupFilterString("debuffs", DISPEL_FILTER)
-	icons:SetAuraGroupMaxFrameCount("debuffs", DEBUFF_ICONS)
-	icons:SetFlowLayoutAxis(AnchorUtil.FlowLayoutAxis.Horizontal)
-	icons:SetFlowLayoutAnchorPoint("TOPRIGHT")
-	icons:SetFlowLayoutGrowthDirection(AnchorUtil.FlowDirection.Left, AnchorUtil.FlowDirection.Down)
-
-	button.debuffContainers = { glow, icons }
-	for _, container in ipairs(button.debuffContainers) do
-		container:SetUnit(button.unit)
-		container:SetEnabled(ns.Get("healGridDebuffs") and true or false)
+	local function InitDebuffIcon(icon, size)
+		icon:EnableMouse(false)
+		icon:SetSize(size, size)
+		icon.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		icon.TextHolder:SetFrameLevel(icon.CooldownHolder.Cooldown:GetFrameLevel() + 1)
+		icon:SetIcon(icon.Icon)
+		icon:SetApplicationCount(icon.TextHolder.Count)
+		icon:SetDurationCooldown(icon.CooldownHolder.Cooldown)
+		icon:AddDispelTypeTexture(icon.Border, {
+			showWhenHarmful = true,
+			showWithoutDispelType = true,
+			style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset,
+		})
 	end
-end
 
--- Turns the debuff display on or off (the setting) and refreshes it; a unit token may now be someone else (a roster
--- change), which the containers are told by refreshing. Out of combat only.
-local function RefreshDebuffs()
-	local on = ns.Get("healGridDebuffs") and true or false
-	for _, button in ipairs(buttons) do
-		for _, container in ipairs(button.debuffContainers or {}) do
-			pcall(container.SetEnabled, container, on)
-			pcall(container.UpdateAllAuras, container)
+	-- A row of up to count icons, growing to the left from its top right corner, which place(icons, button) sets.
+	local function IconRow(button, count, size, place)
+		local icons = CreateFrame("AuraContainer", nil, button,
+			"CustomAuraContainerTemplate, DisableUntrustedLayoutScriptsTemplate")
+		place(icons, button)
+		icons:AddAuraGroup("debuffs", "HARMFUL", {
+			templateNames = { "HolyMolyDebuffIconTemplate" },
+			initializeFrame = function(icon)
+				InitDebuffIcon(icon, size)
+			end,
+			layout = { elementSpacing = 2, lineSpacing = 1, layoutIndex = 1 },
+		})
+		icons:SetAuraGroupFilterString("debuffs", DISPEL_FILTER)
+		icons:SetAuraGroupMaxFrameCount("debuffs", count)
+		icons:SetFlowLayoutAxis(AnchorUtil.FlowLayoutAxis.Horizontal)
+		icons:SetFlowLayoutAnchorPoint("TOPRIGHT")
+		icons:SetFlowLayoutGrowthDirection(AnchorUtil.FlowDirection.Left, AnchorUtil.FlowDirection.Down)
+		return icons
+	end
+
+	local function PlaceSmallIcon(frame, button)
+		frame:SetPoint("TOPRIGHT", button, "TOPLEFT", SMALL_ICON_LEFT + SMALL_ICON_SIZE,
+			-(BUTTON_HEIGHT - SMALL_ICON_SIZE) / 2)
+		frame:SetFrameLevel(button:GetFrameLevel() + 8)
+	end
+
+	-- Which of a button's containers are on: the glow with the setting, and one of the two icon rows with it.
+	local function DebuffsOn(container)
+		if not ns.Get("healGridDebuffs") then
+			return false
+		end
+		local _, instanceKind = IsInInstance()
+		return container.battleground == nil or container.battleground == (instanceKind == "pvp")
+	end
+
+	function BuildDebuffs(button)
+		local holder = GlowHolder(button)
+		local glow = CreateFrame("AuraContainer", nil, holder, "CustomAuraContainerTemplate")
+		glow:SetUsingParentLevel(true)
+		glow:SetAllPoints()
+		glow:AddAuraSlot("debuff", "HARMFUL", {
+			candidateFilters = DISPEL_TYPES,
+			initializeFrame = function(slot)
+				InitGlowSlot(slot, holder)
+			end,
+		})
+		glow:SetAuraSlotFilterString("debuff", DISPEL_FILTER)
+
+		local icons = IconRow(button, DEBUFF_ICONS, DEBUFF_ICON_SIZE, PlaceDebuffIcons)
+		local small = IconRow(button, 1, SMALL_ICON_SIZE, PlaceSmallIcon)
+		button.debuffContainers = {
+			{ frame = glow },
+			{ frame = icons, battleground = false },
+			{ frame = small, battleground = true },
+		}
+		for _, container in ipairs(button.debuffContainers) do
+			container.frame:SetUnit(button.unit)
+			container.frame:SetEnabled(DebuffsOn(container))
+		end
+	end
+
+	-- Turns the debuff display on or off (the setting, and the battleground's own icon) and refreshes it; a unit token
+	-- may now be someone else (a roster change), which the containers are told by refreshing. Out of combat only.
+	function RefreshDebuffs()
+		for _, button in ipairs(buttons) do
+			for _, container in ipairs(button.debuffContainers or {}) do
+				pcall(container.frame.SetEnabled, container.frame, DebuffsOn(container))
+				pcall(container.frame.UpdateAllAuras, container.frame)
+			end
 		end
 	end
 end

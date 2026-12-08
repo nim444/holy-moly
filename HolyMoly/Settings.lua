@@ -321,7 +321,7 @@ local function RegisterPanel()
 	Dropdown("healAltLeft", "Alt + left click", "What a left click with Alt held does on a heal button. \"Tell them to come close\" sends \"<name>, come close to me! You are out of my range!\" to the chat the box's S, Y, P and R letters pick (Yell by default).",
 		ClickChoices("healAltLeft"))
 	Checkbox("healGridRange", "Gray when out of range", "A heal button turns gray while that person is beyond about 40 yards, the range of your heals. Works in combat.")
-	Checkbox("healGridDebuffs", "Debuffs you can dispel", "A glow in the debuff's color around a heal button (Magic blue, Disease brown, Curse purple, Poison green) and up to three icons of debuffs you can remove, with their time left. Works in combat. A change made in combat waits for the fight to end.")
+	Checkbox("healGridDebuffs", "Debuffs you can dispel", "A glow in the debuff's color around a heal button (Magic blue, Disease brown, Curse purple, Poison green) and up to three icons of debuffs you can remove, with their time left. In battlegrounds one small icon at the left, so the name and health stay readable. Works in combat. A change made in combat waits for the fight to end.")
 
 	Header("PvP clicks")
 	Dropdown("pvpClicks", "Use PvP clicks", "A second set of clicks and spell-rank level for PvP: set both sets once and Holy Moly switches between them. Never: always the clicks above. Always: always the PvP clicks below. In battlegrounds and arenas: the PvP clicks there, the clicks above everywhere else. With the Primary or Secondary talents: the PvP clicks while that talent spec is active, so switching your spec switches the clicks. Chat says which set is on when it changes; a change in combat waits for the fight to end.", {
