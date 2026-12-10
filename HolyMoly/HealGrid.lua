@@ -1671,9 +1671,12 @@ do
 		end
 	end
 
-	-- The raid layout (over SMALL_RAID people, and a battleground over MID_BATTLEGROUND): one row per group, your own group on the top row, then a small gap and
-	-- the other groups in order, so you heal your group first and still see everyone. Runs out of combat like the party layout; a group change
-	-- during a fight waits for its end. If the game names no groups, the buttons keep their order by raid number.
+	-- The raid layout (over SMALL_RAID people: a 20- or 40-man, and a battleground over MID_BATTLEGROUND): the tanks
+	-- first (the game's tank role, the raid's main tanks and your /holy tank marks), five to a row; a small gap, then
+	-- one row per group with your own group first, a small gap and the other groups in order, so the tanks and your
+	-- group come first and you still see everyone. A tank's button moves to the tank row, out of their group's row.
+	-- Runs out of combat like the party layout; a group change during a fight waits for its end. If the game names
+	-- no groups, the buttons keep their order by raid number.
 	function LayoutRaid()
 		if InCombatLockdown() or #raidButtons == 0 or not IsInRaid() then
 			return
@@ -1693,15 +1696,20 @@ do
 			return
 		end
 		local mine
-		local groups = {}
+		local groups, tanks = {}, {}
 		for i, button in ipairs(raidButtons) do
 			if UnitExists(button.unit) then
 				local group = Subgroup(i)
 				if not group then
 					return
 				end
-				groups[group] = groups[group] or {}
-				table.insert(groups[group], button)
+				local okTank, tank = pcall(IsTank, button.unit)
+				if okTank and tank then
+					tanks[#tanks + 1] = button
+				else
+					groups[group] = groups[group] or {}
+					table.insert(groups[group], button)
+				end
 				if not mine then
 					local ok, isMe = pcall(UnitIsUnit, button.unit, "player")
 					if ok and not issecretvalue(isMe) and isMe then
@@ -1709,6 +1717,9 @@ do
 					end
 				end
 			end
+		end
+		if mine and not groups[mine] then
+			mine = nil -- you are a tank yourself: your group has no row of its own first
 		end
 		local order = {}
 		if mine then
@@ -1719,7 +1730,11 @@ do
 				order[#order + 1] = group
 			end
 		end
-		local key = ""
+		local key = "t:"
+		for _, button in ipairs(tanks) do
+			key = key .. button.unit .. ","
+		end
+		key = key .. ";"
 		for _, group in ipairs(order) do
 			key = key .. group .. ":"
 			for _, button in ipairs(groups[group]) do
@@ -1732,6 +1747,12 @@ do
 		end
 		lastRaidLayout = key
 		local row = 0
+		for i, button in ipairs(tanks) do
+			Place(button, (i - 1) % RAID_COLUMNS, math.floor((i - 1) / RAID_COLUMNS))
+		end
+		if #tanks > 0 then
+			row = math.ceil(#tanks / RAID_COLUMNS) + GROUP_GAP
+		end
 		for n, group in ipairs(order) do
 			for i, button in ipairs(groups[group]) do
 				Place(button, (i - 1) % RAID_COLUMNS, row + math.floor((i - 1) / RAID_COLUMNS))
@@ -1859,6 +1880,43 @@ local SAMPLE_10 = {
 	{ name = "Frostia", class = "MAGE", health = 0.47, max = 2500, mana = 0.33 },
 	{ name = "Thornwood", class = "ROGUE", health = 0, max = 2700 },
 }
+-- The 20- and 40-man previews: a made-up raid in groups of five, laid out like LayoutRaid. "T" marks a tank, "H" a
+-- healer, "M" you (Lumina, in group 2, so the preview shows your group moved up under the tanks). A function on ns,
+-- not a local: this file is at Lua's limit of 200 locals in one chunk.
+function ns.RaidSample(size)
+	local roster = {
+		"Ironhide WARRIOR T", "Bramble DRUID H", "Quickstep ROGUE", "Emberly MAGE", "Vexis WARLOCK",
+		"Lumina PRIEST M", "Swiftshot HUNTER", "Frostia MAGE", "Knuckles ROGUE", "Stormcall SHAMAN H",
+		"Grumbar WARRIOR T", "Halvard PRIEST H", "Shadowfen WARLOCK", "Kestrel HUNTER", "Brakka WARRIOR",
+		"Moonsong DRUID", "Pyra MAGE", "Nettle ROGUE", "Gloomwick WARLOCK", "Tidecaller SHAMAN H",
+		"Oakhorn DRUID T", "Seraphine PRIEST H", "Cinderfall MAGE", "Razorback WARRIOR", "Mirelle HUNTER",
+		"Grimtusk WARRIOR", "Ashveil WARLOCK", "Whisper ROGUE", "Glacia MAGE", "Earthsong SHAMAN H",
+		"Dawnmend PRIEST H", "Fennick HUNTER", "Skarn WARRIOR", "Hexley WARLOCK", "Vireo ROGUE",
+		"Sunfire MAGE", "Thistle DRUID H", "Morrigan PRIEST", "Bonecrush WARRIOR", "Quill ROGUE",
+	}
+	local healths = { 1, 0.92, 0.58, 0.81, 0.74, 1, 0.65, 0.88, 0.47, 1, 0.22, 0.95, 0.7, 1, 0.84, 0.36, 1, 0.9 }
+	local list = {}
+	for i = 1, math.min(size, #roster) do
+		local name, class, mark = roster[i]:match("^(%S+) (%S+) ?(%S*)$")
+		local person = { name = name, class = class, group = math.ceil(i / 5), max = 2500 + (i * 137) % 2800,
+			health = healths[(i - 1) % #healths + 1], tank = mark == "T", healer = mark == "H" or mark == "M", me = mark == "M" }
+		if class ~= "WARRIOR" and class ~= "ROGUE" then
+			person.mana = ({ 0.64, 0.81, 0.12, 0.55, 0.9, 0.33 })[i % 6 + 1]
+		end
+		if person.tank then
+			person.max = 5200 - i * 10
+		end
+		list[i] = person
+	end
+	list[1].soul, list[1].renew = 9, 12
+	list[3].renew = 6
+	list[3].debuffs = { { "Magic", "Interface\\Icons\\Spell_Frost_FrostNova" } }
+	list[4].debuffs = { { "Disease", "Interface\\Icons\\Spell_Shadow_CallofBone" } }
+	list[9].health = 0
+	list[size == 40 and 27 or 17].health = 0
+	list[size == 40 and 33 or 18].debuffs = { { "Curse", "Interface\\Icons\\Spell_Shadow_GatherShadows" } }
+	return list
+end
 local previewSize = 5
 
 -- The preview draws the debuff colors itself; the game's own table where it has one.
@@ -1997,11 +2055,64 @@ local function FillPreviewButton(button, sample)
 end
 
 -- Lays the sample out like the real buttons: a party has the tank alone on the first row and everyone else two by
--- two; the 10-man has each tank on its own row, then the healers and the damage dealers two by two.
+-- two; the 10-man has each tank on its own row, then the healers and the damage dealers two by two; the 20- and
+-- 40-man have the tanks five to a row, then your group, then the other groups, a row each.
 local function LayoutPreview()
+	preview:SetScale(ns.Get("healGridScale"))
+	if previewSize > 10 then
+		local people = ns.RaidSample(previewSize)
+		local tanks, groups, mine = {}, {}, nil
+		for _, person in ipairs(people) do
+			if person.tank then
+				tanks[#tanks + 1] = person
+			else
+				groups[person.group] = groups[person.group] or {}
+				table.insert(groups[person.group], person)
+				if person.me then
+					mine = person.group
+				end
+			end
+		end
+		local order = { mine }
+		for group = 1, 8 do
+			if groups[group] and group ~= mine then
+				order[#order + 1] = group
+			end
+		end
+		local n = 0
+		local function Put(person, column, row)
+			n = n + 1
+			local button = previewButtons[n]
+			if not button then
+				button = CreateFrame("Frame", nil, previewParty)
+				BuildLook(button)
+				previewButtons[n] = button
+			end
+			Place(button, column, row)
+			button:Show()
+			FillPreviewButton(button, person)
+		end
+		for i, person in ipairs(tanks) do
+			Put(person, (i - 1) % RAID_COLUMNS, math.floor((i - 1) / RAID_COLUMNS))
+		end
+		local row = #tanks > 0 and math.ceil(#tanks / RAID_COLUMNS) + GROUP_GAP or 0
+		for k, group in ipairs(order) do
+			for i, person in ipairs(groups[group]) do
+				Put(person, (i - 1) % RAID_COLUMNS, row + math.floor((i - 1) / RAID_COLUMNS))
+			end
+			row = row + math.ceil(#groups[group] / RAID_COLUMNS)
+			if k == 1 then
+				row = row + GROUP_GAP
+			end
+		end
+		for i = n + 1, #previewButtons do
+			previewButtons[i]:Hide()
+		end
+		preview:SetSize(RAID_COLUMNS * ButtonWidth() + (RAID_COLUMNS - 1) * GAP, HANDLE_HEIGHT + row * (BUTTON_HEIGHT + GAP))
+		return
+	end
 	local sample = previewSize == 10 and SAMPLE_10 or SAMPLE
 	local full = PARTY_COLUMNS * ButtonWidth() + (PARTY_COLUMNS - 1) * GAP
-	preview:SetScale(ns.Get("healGridScale"))
 	local row, part, slot = 0, nil, 0
 	for i, person in ipairs(sample) do
 		local button = previewButtons[i]
@@ -2079,15 +2190,16 @@ end
 
 local hookedSettings = false
 -- fromSettings: beside the settings window (right of it, or left when there is no room), gone when it closes.
--- Otherwise where the heal buttons sit. size: 5 (a party) or 10 (a 10-man).
+-- Otherwise where the heal buttons sit. size: 5 (a party), 10, 20 or 40 (a raid of that size).
 local function ShowPreview(fromSettings, size)
 	previewFromSettings = fromSettings
-	previewSize = size == 10 and 10 or 5
+	previewSize = size
 	preview:ClearAllPoints()
 	local settingsPanel = fromSettings and SettingsPanel
 	if settingsPanel and settingsPanel:IsShown() then
 		local room = UIParent:GetRight() - (settingsPanel:GetRight() or 0)
-		if room > 2 * ButtonWidth() * ns.Get("healGridScale") + 24 then
+		local columns = size > 10 and RAID_COLUMNS or PARTY_COLUMNS
+		if room > columns * ButtonWidth() * ns.Get("healGridScale") + 24 then
 			preview:SetPoint("TOPLEFT", settingsPanel, "TOPRIGHT", 12, 0)
 		else
 			preview:SetPoint("TOPRIGHT", settingsPanel, "TOPLEFT", -12, 0)
@@ -2112,10 +2224,10 @@ local function ShowPreview(fromSettings, size)
 	end
 end
 
--- The settings' Preview buttons (fromSettings) and /holy preview [10]: shows the preview of that size, switches to
--- it when the other size is showing, or hides it when the same size is showing.
+-- The settings' Preview buttons (fromSettings) and /holy preview [10|20|40]: shows the preview of that size, switches
+-- to it when another size is showing, or hides it when the same size is showing.
 function ns.TogglePreview(fromSettings, size)
-	size = size == 10 and 10 or 5
+	size = (size == 10 or size == 20 or size == 40) and size or 5
 	if preview:IsShown() and previewSize == size then
 		HidePreview()
 	else

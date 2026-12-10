@@ -302,6 +302,12 @@ local function RegisterPanel()
 	Button("Preview 10-man", "Raid of 10", "Shows a sample 10-man: each tank on its own row, then the healers and the damage dealers two by two. /holy preview 10 shows it where the heal buttons sit.", function()
 		ns.TogglePreview(true, 10)
 	end)
+	Button("Preview 20-man", "Raid of 20", "Shows a sample 20-man: the tanks on the top row, your group under them, then the other groups, a row each. /holy preview 20 shows it where the heal buttons sit.", function()
+		ns.TogglePreview(true, 20)
+	end)
+	Button("Preview 40-man", "Raid of 40", "Shows a sample 40-man, laid out like the 20-man with eight groups. /holy preview 40 shows it where the heal buttons sit.", function()
+		ns.TogglePreview(true, 40)
+	end)
 
 	Slider("healGridScale", "Size", "Makes the heal buttons bigger or smaller, apart from the box.", 0.6, 2, 0.05,
 		function(value) return Percent(value * 100 + 0.5) end)

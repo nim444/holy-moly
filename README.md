@@ -96,7 +96,7 @@ choice is saved, and it switches in combat too. Hover the row to see the rank of
   (hunters, mages, warlocks, priests and healers), you last.
 - **Arathi Basin and Darkspear Islands (a battleground of 15 or fewer):** the same order, with three narrower buttons
   to a row, so the grid stays about as wide as the spell-rank row.
-- **Bigger raids and Alterac Valley:** one row per group, your own group first.
+- **20- and 40-man raids and Alterac Valley:** the tanks first, five to a row, then one row per group, your own group first.
 - **Tank:** the group finder's tank role, a raid's main tank, or whoever you mark with `/holy tank`. Healers get a
   cross and damage dealers a sword.
 
@@ -117,7 +117,7 @@ the settings) runs sample casts while you drag it where you want it and size it 
 |---|---|
 | `/holy config` | Opens the settings (also Options > AddOns > Holy Moly) |
 | `/holy heals` | Turns the heal buttons on or off (also Shift-click the minimap button) |
-| `/holy preview`, `/holy preview 10` | Shows a sample party of 5 or raid of 10 where the heal buttons sit |
+| `/holy preview`, `/holy preview 10`, `20`, `40` | Shows a sample party of 5 or a raid of 10, 20 or 40 where the heal buttons sit |
 | `/holy pop` | Turns the cast pop-up on and lets you move and size it |
 | `/holy tank`, `/holy tank clear` | Marks your target as a tank (again to unmark), or clears every mark |
 | `/holy check` | Prints which click set is on, what each click is set to and, for a minute, the spell and rank it really casts |
