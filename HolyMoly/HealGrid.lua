@@ -1236,6 +1236,25 @@ local function KnownRanks(spell)
 	return ranks
 end
 
+-- Mind Control can leave the game answering "not learned" by name for spells you have (20 Dec 2026). So a ranked
+-- heal also counts as known when any of its ranks is, and once seen it stays known until /reload: these spells are
+-- all trained, not talents, so they can't be lost.
+do -- its own block: the file is at Lua's limit of 200 local names
+	local knownByName = ns.Knows
+	local seenKnown = {}
+	function ns.Knows(spell)
+		if seenKnown[spell] then
+			return true
+		end
+		local known = knownByName(spell)
+		if RANK_IDS[spell] then
+			known = known or #KnownRanks(spell) > 0
+			seenKnown[spell] = known or nil
+		end
+		return known
+	end
+end
+
 -- What a click casts on a tier: "Flash Heal(Rank 4)", or the plain name for High and for spells without ranks.
 local function RankedSpell(spell, tier)
 	if not spell or tier == "HIGH" then
@@ -1281,6 +1300,10 @@ local PaintRanks
 local announcedPvp = false -- the set chat last named, so it speaks only when the set changes
 
 local function ApplySpells()
+	-- While you control someone else's mind the spell list isn't yours; the buttons keep what they had.
+	if UnitIsPossessed and UnitIsPossessed("pet") == true then
+		return
+	end
 	local pvp = ns.PvpClicksOn()
 	if #buttons > 0 then
 		if pvp ~= announcedPvp then
@@ -2332,6 +2355,7 @@ local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("PLAYER_REGEN_ENABLED")
 frame:RegisterEvent("SPELLS_CHANGED")
+frame:RegisterUnitEvent("UNIT_PET", "player") -- Mind Control starting and ending
 frame:RegisterEvent("GROUP_ROSTER_UPDATE")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("UNIT_HEALTH")
@@ -2362,6 +2386,11 @@ frame:SetScript("OnEvent", function(_, event)
 		end
 	elseif event == "SPELLS_CHANGED" then
 		OutOfCombat(ApplySpells)
+	elseif event == "UNIT_PET" then
+		-- A moment later, when your own spells are back.
+		C_Timer.After(1, function()
+			OutOfCombat(ApplySpells)
+		end)
 	elseif event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD" then
 		OutOfCombat(RefreshDebuffs)
 		OutOfCombat(ApplySpells) -- the come-close lines carry names
